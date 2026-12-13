@@ -40,18 +40,18 @@ async function statsHtmlPage(uid=me.id){
  const weeks=Math.max(1,(Date.parse(t)-Date.parse(from))/864e5+1)/7,types={};
  r.forEach(x=>Object.entries(x.t).forEach(([k,n])=>types[k]=(types[k]||0)+n));
  const badges=ok(await sb.from('user_badges').select('*,badges(name)').eq('user_id',uid));
- return `<h1>Štatistiky: ${esc(who(uid).name)}</h1><div class="tabs">${[['week','Týždeň'],['month','Mesiac'],['year','Rok'],['all','Celkovo']].map(([k,l])=>`<button class="sm ${span===k?'on':''}" onclick="span='${k}';render()">${l}</button>`).join('')}</div>
+ return `<div class="tabs">${[['week','Týždeň'],['month','Mesiac'],['year','Rok'],['all','Celkovo']].map(([k,l])=>`<button class="sm ${span===k?'on':''}" onclick="span='${k}';render()">${l}</button>`).join('')}</div>
  <div class="card">${kpis(r)}<p>Body: ${num(total(r,'p'))}<br>Priemer tréningov za týždeň: ${num(total(r,'n')/Math.max(1,weeks))}<br>Najdlhšia séria (celkovo): ${best} dní</p></div>
  ${lastDays(all,7,'m','Minúty za 7 dní')}${lastDays(all,30,'m','Minúty za 30 dní')}${lastWeeks(all,'p','Body po týždňoch')}
  <div class="card"><b>Podľa typu</b>${Object.entries(types).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<p class="mute">${TYPES[k]}: ${n}</p>${bar(n,Math.max(...Object.values(types)))}`).join('')||'<p class="mute">V tomto období nič.</p>'}</div>
- <div class="card"><b>Odznaky (${badges.length})</b><p>${badges.map(b=>esc(b.badges.name)).join(', ')||'Zatiaľ žiadne'}</p></div>${await badgesHtml(uid)}<p><a href="#cal/${uid}">Kalendár</a></p>`;
+ <div class="card"><b>Odznaky (${badges.length})</b><p>${badges.map(b=>esc(b.badges.name)).join(', ')||'Zatiaľ žiadne'}</p></div>${await badgesHtml(uid)}`;
 }
 async function calendarHtml(uid=me.id,month=bday().slice(0,7),day){
  const rows=(await daily()).filter(r=>r.a===uid&&r.d.startsWith(month)),first=month+'-01';
  const days=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate(),shift=(new Date(first).getUTCDay()+6)%7;
  const move=n=>new Date(Date.UTC(+month.slice(0,4),+month.slice(5)-1+n,1)).toISOString().slice(0,7);
  const list=day?ok(await sb.from('activities').select('*,posts(id)').eq('author',uid).eq('day',day).order('start_time')):[];
- return `<h1>Kalendár</h1><div class="tabs">${members.map(m=>`<button class="sm ${m.id===uid?'on':''}" onclick="location.hash='cal/${m.id}/${month}'">${esc(m.name)}</button>`).join('')}</div>
+ return `<div class="tabs">${members.map(m=>`<button class="sm ${m.id===uid?'on':''}" onclick="location.hash='cal/${m.id}/${month}'">${esc(m.name)}</button>`).join('')}</div>
  <div class="row"><a href="#cal/${uid}/${move(-1)}" aria-label="Predchádzajúci mesiac">‹</a><b>${new Date(first).toLocaleDateString('sk',{month:'long',year:'numeric'})}</b><a class="end" href="#cal/${uid}/${move(1)}" aria-label="Ďalší mesiac">›</a></div>
  <div class="cal">${['Po','Ut','St','Št','Pi','So','Ne'].map(d=>`<small>${d}</small>`).join('')}${'<span></span>'.repeat(shift)}${[...Array(days)].map((_,i)=>{const d=month+'-'+String(i+1).padStart(2,'0'),m=total(rows.filter(r=>r.d===d),'m');return `<a class="l${!m?0:m<30?1:m<60?2:3}" href="#cal/${uid}/${month}/${d}" title="${m} min">${i+1}</a>`}).join('')}</div>
  <p class="mute">Sýtejšia zelená znamená viac minút.</p>${day?`<h2>${dayText(day)}</h2>${list.map(a=>`<a class="card" href="#post/${a.posts?.id}">${activityLine(a)}</a>`).join('')||'<p class="mute">Bez aktivity.</p>'}`:''}`;

@@ -14,8 +14,8 @@ async function notifSettingsHtml(){
 }
 async function notificationsHtml(){
  const list=ok(await sb.from('notifications').select().order('created_at',{ascending:false}).limit(50));
- return `<h1>Upozornenia</h1><div class="row"><button class="sm" onclick="readNotes()">Označiť všetky ako prečítané</button><a class="end" href="#settings">Nastavenia upozornení</a></div>
- ${list.map(n=>`<div class="note ${n.read_at?'':'new'}"><a href="#${esc(n.link)}" onclick="readNotes(${n.id})">${esc(n.title)}<small>${new Date(n.created_at).toLocaleString('sk')}</small></a>${n.read_at?'':`<button class="sm" onclick="readNotes(${n.id})" aria-label="Označiť ako prečítané">Prečítané</button>`}</div>`).join('')||empty('Zatiaľ žiadne upozornenia. Objavia sa tu liky, komentáre, správy a výzvy.')}`;
+ return `<div class="row head"><h1>Upozornenia</h1><button class="sm icon end" onclick="readNotes()" aria-label="Označiť všetky ako prečítané" title="Označiť všetky ako prečítané">${ico('checks')}</button></div>
+ ${list.map(n=>`<div class="note ${n.read_at?'':'new'}"><a href="#${esc(n.link)}" onclick="readNotes(${n.id})">${esc(n.title)}<small>${new Date(n.created_at).toLocaleString('sk')}</small></a>${n.read_at?'':`<button class="sm icon" onclick="readNotes(${n.id})" aria-label="Označiť ako prečítané" title="Označiť ako prečítané">${ico('check')}</button>`}</div>`).join('')||empty('Zatiaľ žiadne upozornenia. Objavia sa tu liky, komentáre, správy a výzvy.')}`;
 }
 async function readNotes(id){
  let q=sb.from('notifications').update({read_at:new Date().toISOString()}).is('read_at',null);

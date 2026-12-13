@@ -129,3 +129,33 @@ details.menu{position:relative}.menu summary{list-style:none;font-size:1.6rem;mi
 .bubble{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
 .actions button.sm{font-size:1.15rem;padding:4px 9px;min-height:36px}.actions button.sm:nth-child(n+7){font-size:.8rem}
 .top a{position:relative}.top em:not(:empty){position:absolute;top:0;right:0;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#e5484d;color:#fff;font-size:.7rem;text-align:center;padding:0 4px}
+
+/* --- úpravy: hlavička, spodná lišta, profil --- */
+:root{--nb:max(10px,calc(env(safe-area-inset-bottom) - 8px))}
+/* Logo a ikonky (správy, zvonček) v jednom riadku. */
+.logo{min-height:46px;margin-bottom:10px}
+main:has(>.top){padding-top:calc(14px + env(safe-area-inset-top))}
+.top{box-sizing:border-box;height:46px;padding:2px;top:calc(14px + env(safe-area-inset-top));right:max(14px,calc(50% - 246px))}
+.top a{min-height:0;height:100%}
+@media(min-width:760px){.top{right:calc(50% - 326px)}}
+/* Spodná lišta sa prispôsobí každému telefónu: pri spodnej hrane, nad indikátorom domov. */
+nav{bottom:var(--nb)}
+main{padding-bottom:calc(96px + var(--nb))}
+#net{bottom:calc(76px + var(--nb))}
+.chat{height:calc(100dvh - 110px - env(safe-area-inset-top) - var(--nb))}
+@media(max-height:640px){nav button{min-height:42px}main{padding-bottom:calc(84px + var(--nb))}}
+/* Upozornenia: malé tlačidlá. */
+.row.head{margin-bottom:8px}.row.head h1{margin:0}
+button.sm.icon{width:42px;min-width:42px;padding:0;display:grid;place-items:center}
+button.sm.icon svg.i{width:20px;height:20px;vertical-align:0}
+/* Profil: záložky a mriežka fotiek. */
+.profile+p,.profile~a.btn{margin-top:10px}
+.ptabs{display:flex;margin:14px 0 12px;border-bottom:1px solid var(--line)}
+.ptabs a{flex:1;text-align:center;padding:12px 0;color:var(--mute);text-decoration:none;font-weight:700;border-bottom:2px solid transparent;margin-bottom:-1px}
+.ptabs a.on{color:var(--go);border-color:var(--go)}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.photos a{display:block;aspect-ratio:1;overflow:hidden;border-radius:6px;background:var(--card)}
+.photos img{display:block;width:100%;height:100%;object-fit:cover}
+.photos a.txt{display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;font-size:.78rem;line-height:1.25;color:#fff;text-decoration:none;overflow-wrap:anywhere;border:1px solid var(--edge);background:linear-gradient(160deg,#12221c,#09110e)}
+button.sm.back{margin:4px 0 10px}
+button.sm.icon.end{margin-left:auto}
