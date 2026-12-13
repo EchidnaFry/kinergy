@@ -90,7 +90,7 @@ for(const kind of ['empty','full','evil']){
       t(`[evil] trasa #${h.length>30?h.slice(0,16)+'…':h}: žiadny spustiteľný payload (XSS)`,bad.length===0,bad.map(e=>e.outerHTML.slice(0,120)).join(' | '));
     }
   }
-  const nav=s.app().querySelectorAll('nav button').length;t(`[${kind}] navigácia má 5 položiek + zvonček + nastavenia`,nav===5&&!!s.app().querySelector('.top a[href="#notif"]')&&!!s.app().querySelector('.top a[href="#settings"]'),String(nav));
+  const nav=s.app().querySelectorAll('nav button').length;t(`[${kind}] navigácia má 6 položiek + zvonček + nastavenia`,nav===6&&!!s.app().querySelector('.top a[href="#notif"]')&&!!s.app().querySelector('.top a[href="#settings"]'),String(nav));
   if(kind==='empty'){
     await s.go('feed');t('[empty] feed ukáže prázdny stav s odkazom na aktivitu',/Zatiaľ tu nič nie je/.test(s.app().innerHTML)&&!!s.app().querySelector('a[href="#create"]'));
     await s.go('notif');t('[empty] upozornenia: prázdny stav',/Zatiaľ žiadne upozornenia/.test(s.app().innerHTML));

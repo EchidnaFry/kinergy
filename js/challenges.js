@@ -2,12 +2,11 @@ const UNITS={km:'km',workouts:'tréningov',steps:'krokov',minutes:'minút'};
 const bar=(v,max)=>`<div class="bar"><i style="width:${Math.min(100,v/max*100)}%"></i></div>`;
 
 async function challengesHtml(mode){
- ok(await sb.rpc('sync_badges'));
- await sb.rpc('apply_penalties');
+ await upkeep();
  if(mode==='family')return familyHtml();
  if(mode==='weekly')return weeklyHtml();
  if(mode==='daily')return dailyHtml();
- return `<h1>Challenges</h1><a class="card hero mountain" href="#ch/daily"><h2>Moja 30-dňová výzva</h2><p>Každý deň malý krok. Vždy je pripravená nová.</p></a><a class="card hero family" href="#ch/family"><h2>Family Challenge</h2><p>Spoločný cieľ celej rodiny.</p></a><a class="card" href="#ch/weekly"><h2>Weekly Challenge</h2><p>Týždenný súboj o body, od pondelka do nedele.</p></a><a class="card" href="#board"><h2>Rebríček</h2><p>Kto má koľko bodov.</p></a>`;
+ return `<h1>Challenges</h1><a class="card hero mountain" href="#ch/daily"><h2>Moja 30-dňová výzva</h2><p>Každý deň malý krok. Vždy je pripravená nová.</p></a><a class="card hero family" href="#ch/family"><h2>Family Challenge</h2><p>Spoločný cieľ celej rodiny.</p></a><a class="card hero runner" href="#ch/weekly"><h2>Weekly Challenge</h2><p>Týždenný súboj o body, od pondelka do nedele.</p></a><a class="card" href="#board"><h2>Rebríček</h2><p>Kto má koľko bodov.</p></a>`;
 }
 async function familyHtml(){
  await sb.rpc('auto_challenge');

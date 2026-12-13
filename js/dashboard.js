@@ -3,7 +3,7 @@ const addDays=(s,n)=>new Date(Date.parse(s)+n*864e5).toISOString().slice(0,10);
 const monday=s=>addDays(s,-((new Date(s).getUTCDay()+6)%7));
 const total=(rows,k)=>rows.reduce((s,r)=>s+Number(r[k]),0);
 const short=d=>Number(d.slice(8))+'.'+Number(d.slice(5,7))+'.';
-const kpis=r=>`<div class="stats">${[['n','aktivít'],['m','minút'],['km','km'],['s','krokov']].map(([k,l])=>`<span><b>${num(total(r,k))}</b>${l}</span>`).join('')}</div>`;
+const kpis=r=>`<div class="stats">${[['n','aktivít','M13 4a1 1 0 102 0 1 1 0 10-2 0M7 21l4-5-2-4 4-4 3 4h3M13 14l3 3v4M5 12l3-4h5'],['m','minút','M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 2'],['km','km','M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11M12 8a2 2 0 100 4 2 2 0 000-4'],['s','krokov','M12 3c1 5 6 6 6 12a6 6 0 01-12 0c0-3 2-4 3-6 0 2 1 3 2 3 1-3 0-6 1-9']].map(([k,l,d])=>`<span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><b>${num(total(r,k))}</b>${l}</span>`).join('')}</div>`;
 const daily=async()=>ok(await sb.rpc('daily_stats'));
 function chart(title,labels,values){
  const max=Math.max(1,...values),w=300/values.length,every=Math.ceil(values.length/7);
@@ -14,9 +14,7 @@ const lastWeeks=(rows,k,title)=>{const d=[...Array(8)].map((_,i)=>addDays(monday
 const homeTabs=on=>`<div class="tabs">${[['home','Prehľad'],['feed','Feed']].map(([k,l])=>`<button class="sm ${on===k?'on':''}" onclick="location.hash='${k}'">${l}</button>`).join('')}</div>`;
 
 async function dashboardHtml(){
- ok(await sb.rpc('sync_badges'));
- await sb.rpc('auto_challenge');
- await sb.rpc('apply_penalties');
+ await upkeep();
  const [all,board,ch,rows,posts,got]=await Promise.all([daily(),sb.rpc('leaderboard',{period:'week'}).then(ok),
   sb.from('challenges').select('*,participants(*)').gte('ends',bday()).lte('starts',bday()).order('ends').then(ok),sb.rpc('challenge_rows').then(ok),
   sb.from('posts').select('*,activities(*)').order('created_at',{ascending:false}).limit(6).then(ok),

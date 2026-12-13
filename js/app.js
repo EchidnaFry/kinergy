@@ -23,7 +23,7 @@ const person=id=>`<a class="row" href="#u/${id}" style="color:#fff;text-decorati
 const ICONS={bell:'M6 9a6 6 0 0112 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4',gear:'M4 7h16M4 17h16M9 4v6M15 14v6',heart:'M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z',camera:'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 100-8 4 4 0 000 8z'};
 const ico=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`;
 const CATS=['Gym','Running','Walking','Cycling','Hiking','Nutrition','Personal achievement','Other'];
-const NAV=[['home','Home','M3 11l9-8 9 8v10h-6v-6H9v6H3z'],['ch','Challenges','M5 21V4h13l-3 4 3 4H5'],['create','Pridať','M12 5v14M5 12h14'],['chat','Chat','M4 4h16v12H9l-5 4z'],['me','Profile','M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0']];
+const NAV=[['home','Home','M3 11l9-8 9 8v10h-6v-6H9v6H3z'],['board','Rebríček','M4 21v-7h4v7M10 21V5h4v16M16 21v-11h4v11'],['ch','Challenges','M5 21V4h13l-3 4 3 4H5'],['create','Pridať','M12 5v14M5 12h14'],['chat','Chat','M4 4h16v12H9l-5 4z'],['me','Profile','M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0']];
 
 async function sign(paths){
  const p=paths.filter(x=>x&&!urls[x]);
@@ -43,13 +43,15 @@ function auth(join){
   if(r.error)return fail(navigator.onLine?'Registrácia zlyhala. Skontroluj pozvánku a skús iné používateľské meno.':human(r.error));
   history.replaceState(null,'',location.pathname);auth(false);say('Skontroluj e-mail a potvrď adresu, potom sa prihlás.')};
 }
+// Údržbové RPC bežia naraz a najviac raz za minútu, aby nebrzdili každé prekliknutie.
+let kept=0;const pages=new Map(),KEEP=['home','feed','board','me','ch'];
+const upkeep=async()=>{if(Date.now()-kept<60e3)return;kept=Date.now();try{ok(await sb.rpc('sync_badges'));await Promise.all([sb.rpc('auto_challenge'),sb.rpc('apply_penalties')])}catch(e){kept=0;throw e}};
 async function start(){
  const {data:{session}}=await sb.auth.getSession();
  if(!session)return auth();
  members=ok(await sb.from('members').select());
  me=members.find(m=>m.id===session.user.id);
  if(!me){await sb.auth.signOut();auth(false);return fail('Účet ešte nie je aktívny. Potvrď e-mail z odkazu, ktorý sme ti poslali, a prihlás sa znova.')}
- ok(await sb.rpc('sync_badges'));
  listen();render();
 }
 const navHtml=view=>{const on={feed:'home',post:'home',stats:'me',cal:'me',u:'me'}[view]||view;
@@ -59,6 +61,7 @@ async function render(){
  if(!me)return;
  const n=++rseq,[view]=(location.hash.slice(1)||'home').split('/');
  if(!app.querySelector('nav'))app.innerHTML=logo+'<div class="load" role="status"><i></i>Načítavam…</div>';
+ const seen=pages.get(location.hash||'#home');if(seen)app.innerHTML=seen;
  app.classList.add('busy');
  try{await draw(n)}
  catch(e){if(n===rseq)app.innerHTML=logo+`<div class="state err" role="alert"><h2>Nepodarilo sa načítať</h2><p>${esc(human(e))}</p><button onclick="render()">Skúsiť znova</button></div>`+navHtml(view)}
@@ -92,13 +95,14 @@ async function draw(n){
    h=`<header class="profile">${av(m,'big')}<div><h1>${esc(m.name)}</h1><p class="mute">@${esc(m.username)}</p><p class="mute">${n.length} príspevkov, ${st?st.points:0} bodov</p></div></header><p>${esc(m.bio)}</p>
    <div class="tabs">${uid===me.id?'<a class="btn" href="#settings">Upraviť profil</a>':''}<a class="btn alt" href="#stats/${uid}">Štatistiky</a><a class="btn alt" href="#cal/${uid}">Kalendár</a></div>`;
   }else h=logo+(view==='feed'?homeTabs('feed'):'');
-  h+=posts.map(p=>{const liked=p.likes.some(l=>l.user_id===me.id);return `<article class="post">${person(p.author)}<span class="mute when">${p.category==='Other'?'':p.category+', '}${new Date(p.created_at).toLocaleString('sk')}</span>${activityLine(p.activities)}${p.photo?`<img src="${urls[p.photo]}" alt="${esc(p.caption)}">`:''}
+  h+=posts.map(p=>{const liked=p.likes.some(l=>l.user_id===me.id);return `<article class="post">${person(p.author)}<span class="mute when">${p.category==='Other'?'':p.category+', '}${new Date(p.created_at).toLocaleString('sk')}</span>${activityLine(p.activities)}${p.photo?`<img loading="lazy" decoding="async" src="${urls[p.photo]}" alt="${esc(p.caption)}">`:''}
    <div class="row"><button class="sm ${liked?'on':''}" onclick="like(${p.id},${liked})">${ico('heart')} ${p.likes.length}</button><button class="sm" onclick="share('post',${p.id})">Do chatu</button><span class="mute">${p.comments.length} komentárov</span>${p.author===me.id||me.role==='admin'?`<span class="end">${p.activity_id&&p.author===me.id&&p.activities?.source==='manual'?`<button class="sm" onclick="location.hash='create/${p.activity_id}'">Upraviť</button> `:''}<button class="sm" onclick="${p.activity_id?`removeActivity(${p.activity_id})`:`removePost(${p.id})`}">Zmazať</button></span>`:''}</div>
    <p>${esc(p.caption)}</p>${p.comments.sort((a,b)=>a.id-b.id).map(c=>`<p><b>${esc(who(c.author).name)}</b> ${esc(c.body)}</p>`).join('')}
    <input placeholder="Komentár a Enter" maxlength="500" onkeydown="if(event.key==='Enter')comment(${p.id},this)"></article>`}).join('')||empty('Zatiaľ tu nič nie je.','Pridať prvý príspevok','#create');
  }
  if(n!==rseq)return;
  app.innerHTML=h+navHtml(view);
+ if(KEEP.includes(view)&&!arg)pages.set(location.hash||'#home',app.innerHTML);
  focusShared();updateBadge();bellCount();
  celebrate();
 }
@@ -153,10 +157,10 @@ async function invite(){
  const code=crypto.randomUUID();ok(await sb.from('invites').insert({code}));
  $('link').value=location.origin+location.pathname+'?invite='+code;$('link').select();say('Pozvánka vytvorená. Odkaz je v poli nižšie.');
 }
-async function logout(){await dropPush().catch(()=>{});await sb.removeAllChannels();listening=false;await sb.auth.signOut();me=null;urls={};location.hash='';auth(false)}
+async function logout(){await dropPush().catch(()=>{});await sb.removeAllChannels();listening=false;await sb.auth.signOut();me=null;urls={};pages.clear();kept=0;location.hash='';auth(false)}
 if(!window.supabase||SUPABASE_URL.includes('TVOJ'))app.innerHTML=logo+'<p>Doplň údaje v js/config.js (postup je v README.md) a skontroluj internet.</p>';
 else{sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);addEventListener('hashchange',render);
- sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&me){me=null;urls={};listening=false;auth(false)}});
+ sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&me){me=null;urls={};pages.clear();kept=0;listening=false;auth(false)}});
  start().catch(e=>{app.innerHTML=logo+`<div class="state err" role="alert"><h2>Nepodarilo sa spustiť aplikáciu</h2><p>${esc(human(e))}</p><button onclick="location.reload()">Skúsiť znova</button></div>`})}
 // Offline pruh a zachytenie chýb, ktoré by inak ticho zmizli.
 const net=document.createElement('div');net.id='net';net.setAttribute('role','status');net.textContent='Si offline. Zmeny sa neuložia, kým sa nepripojíš.';document.body.append(net);
