@@ -175,6 +175,23 @@ t('rebríček s bonusmi sa načíta',(await as(A.id,"select * from leaderboard('
  t('021 trest sa neuplatní dvakrát',(await cnt())===conf*6);
 }
 
+// --- 027: rodinná výzva bez limitu ---
+{await db.exec("delete from challenges; delete from activities; delete from notifications; update competition set started='2000-01-01'");
+ const open=async()=>(await db.query("select * from challenges where per_person is not null and done_on is null")).rows;
+ await as(A.id,"select auto_challenge()");await as(A.id,"select auto_challenge()");
+ let c=(await open())[0];t('027 vznikne jediná výzva',(await open()).length===1);
+ t('027 upozornenie na novú výzvu',(await db.query("select 1 from notifications where dedupe='family:'||$1",[c.id])).rows.length>=2);
+ t('027 obaja sa pripoja',(await as(A.id,"select join_challenge($1)",[c.id])).ok&&(await as(B.id,"select join_challenge($1)",[c.id])).ok);
+ t('027 cieľ = 2 × dávka',Number((await open())[0].goal)===2*Number(c.per_person));
+ await db.query("update challenges set starts=today(),unit='minutes',per_person=100,goal=200 where id=$1",[c.id]);await db.query("update participants set joined_on=today() where challenge_id=$1",[c.id]);
+ const add=(u,m)=>db.query("insert into activities(author,type,day,minutes,client_id) values($1,'Gym',today(),$2,gen_random_uuid())",[u,m]);
+ await add(A.id,150);t('027 pred cieľom ostáva otvorená',(await open())[0].id===c.id);
+ await add(B.id,50);const n=(await open())[0];t('027 po splnení začne ďalšia',n&&n.id!==c.id);
+ const p=(await db.query("select user_id,points from bonuses() where day=today() and user_id=any($1)",[[A.id,B.id]])).rows,g=u=>p.find(x=>x.user_id===u)?.points;
+ t('027 body podľa príspevku 150/50',g(A.id)===150&&g(B.id)===50,JSON.stringify(p));
+ t('027 správca zmaže a vznikne nová',(await as(A.id,"delete from challenges where id=$1",[n.id])).ok&&(await as(A.id,"select auto_challenge()")).ok&&(await open()).length===1); await db.exec("delete from challenges; delete from activities; delete from notifications");
+}
+
 // --- 022: body za 30-dňovú výzvu, rodinná cesta ---
 {await db.exec("delete from penalties; delete from weekly_wins; delete from activities; delete from notifications");
  const pts=async u=>Number((await as(A.id,"select points from leaderboard('all') where user_id=$1",[u])).rows[0].points);

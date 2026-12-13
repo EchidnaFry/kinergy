@@ -18,8 +18,8 @@ async function familyHtml(){
   const total=sum(),p=c.participants.find(p=>p.user_id===me.id),open=c.ends>=today;
   return `<section id="c${c.id}" class="card ${total>=c.goal?'won':''}"><h2>${esc(c.title)}</h2><p>${esc(c.description)}</p>
   <b>${num(total)} / ${num(c.goal)} ${UNITS[c.unit]}</b>${bar(total,c.goal)}
-  <p class="mute">${dayText(c.starts)} až ${dayText(c.ends)}${total>=c.goal?'. Cieľ splnený, rodina to dala! <img class="mini" src="img/trophy.webp" alt="">':open?'':'. Ukončená.'}</p>
-  <p class="mute">Odmena po splnení: najväčší prínos +100 b., druhý +60 b., ostatní prispievatelia +40 b.</p>
+  <p class="mute">${c.per_person?(c.done_on?'Splnená '+dayText(c.done_on):(c.starts>today?'Počíta sa až od ':'Od ')+dayText(c.starts)+', bez časového limitu. Cieľ: '+num(Number(c.per_person))+' '+UNITS[c.unit]+' na zapojeného'):dayText(c.starts)+' až '+dayText(c.ends)}${total>=c.goal?'. Cieľ splnený, rodina to dala! <img class="mini" src="img/trophy.webp" alt="">':open?'':'. Ukončená.'}</p>
+  <p class="mute">${c.per_person?'Po splnení sa rozdelí 100 b. za každého prispievateľa, podľa toho, kto koľko pridal.':'Odmena po splnení: najväčší prínos +100 b., druhý +60 b., ostatní prispievatelia +40 b.'}</p>
   ${[...c.participants].sort((a,b)=>sum(b.user_id)-sum(a.user_id)).map((x,i)=>{const v=sum(x.user_id);return `<div class="rank"><b>${i+1}.</b>${person(x.user_id)}<span class="end">${num(v)} ${UNITS[c.unit]}, ${total?Math.round(v/total*100):0} %${x.left_on?' (vystúpil)':''}</span>${v?`<i style="max-width:${v/total*100}%"></i>`:''}</div>`}).join('')}
   ${open&&!p?`<button onclick="act('join_challenge',${c.id})">Pripojiť sa</button>`:''}${open&&p&&!p.left_on?`<button class="sm" onclick="act('leave_challenge',${c.id})">Vystúpiť</button>`:''}
   <button class="sm" onclick="share('challenge',${c.id})">Do chatu</button>
