@@ -254,3 +254,9 @@ body.story-open{overflow:hidden}
 .bodypg .card details{margin-top:6px}.bodypg .card summary{padding:8px 0;min-height:40px}.bodypg .card form>button,.bodypg .card>button{margin-top:12px}
 .bodypg .card .big{font-size:1.4rem;color:var(--go)}.bodypg .card .row{padding:3px 0;flex-wrap:wrap}.mgroups p.mute{margin:10px 0 0}
 label.check{display:flex;align-items:center;margin-top:8px}label.check input{margin:0 8px 0 0}
+/* iOS: datumove polia ignoruju width a pretekaju z kariet */
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:46px;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em;margin:0}
+input[type=date]::-webkit-calendar-picker-indicator{opacity:.7}
+.fgrid>label,.two>label{min-width:0;overflow:hidden}
+.bodypg .card{overflow:hidden}
