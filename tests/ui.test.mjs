@@ -33,6 +33,9 @@ function data(kind){
       ...(evil?[{id:3,author:OT,body:'',photo:null,reply_to:null,share_type:'week',share_id:EVIL,created_at:new Date().toISOString(),deleted_at:null,reactions:[]}]:[])]:[],
     stories:pop?[{id:1,author:OT,kind:'text',media:null,caption:evil?XSS:'Ideme do hôr',pos:'mid',bg:evil?'g1" onmouseover="alert(1)':'g2',created_at:new Date().toISOString()},
      {id:2,author:OT,kind:'image',media:OT+'/33333333-3333-4333-8333-333333333333.jpg',caption:'',pos:'bottom',bg:'g1',created_at:new Date().toISOString()}]:[],story_views:[],
+    body_profiles:pop?[{user_id:ME,sex:'m',birth_year:1990,height:180,compete:true}]:[],
+    measurements:pop?[{user_id:ME,day:iso(-14),weight:90,neck:40,belly:100,bicep_l:35,bicep_r:35.5},{user_id:ME,day:iso(-1),weight:88,neck:39.5,belly:97,bicep_l:36,bicep_r:36}]:[],
+    food:pop?[{id:1,user_id:ME,day:iso(),name:evil?XSS:'Obed',kcal:700,protein:40,carbs:60,fat:20}]:[],
     reactions:[],participants:[],
     journey:pop?[{id:1,title:evil?XSS:'Cesta do Ríma',started:iso(-3)}]:[],
     journey_stops:pop?[{id:1,km:0,name:'Bratislava',reward:''},{id:2,km:65,name:evil?XSS:'Viedeň',reward:evil?XSS:'Zmrzlina'},{id:3,km:360,name:'Salzburg',reward:'Film'}]:[]}};
@@ -78,7 +81,7 @@ async function boot(kind,opts={}){
    async go(hash){w.location.hash=hash;await ev('render()');await sleep(15)}};
 }
 
-const ROUTES=[['home',''],['overview','Rodina tento týždeň'],['feed',''],['board','Leaderboard'],['ch','Challenges'],['ch/family','Family Challenge'],['ch/weekly','Weekly Challenge'],['ch/journey',''],['ch/daily',''],['create','Nový príspevok'],['create/activity','Nová aktivita'],['create/story','Nová storka'],['create/timer','Časovač'],
+const ROUTES=[['home',''],['overview','Rodina tento týždeň'],['feed',''],['board','Leaderboard'],['ch','Challenges'],['ch/family','Family Challenge'],['ch/weekly','Weekly Challenge'],['ch/journey',''],['ch/daily',''],['create','Nový príspevok'],['create/activity','Nová aktivita'],['body','Prehľad'],['body/'+OT,''],['create/story','Nová storka'],['create/timer','Časovač'],
  ['chat','Rodinný chat'],['chat/f','Rodinný chat'],['notif','Upozornenia'],['settings','Nastavenia'],['me','Nastavenia'],['u/'+OT,'Ben'],['stats','Štatistiky'],['stats/'+OT,'Štatistiky'],['cal','Kalendár'],['cal/'+OT+'/'+iso().slice(0,7)+'/'+iso(),'Kalendár'],['post/1','']];
 
 for(const kind of ['empty','full','evil']){
@@ -175,6 +178,24 @@ for(const kind of ['empty','full','evil']){
     await s.go('feed');s.log.length=0;
     await s.ev("like(2,document.querySelector('button[onclick=\"like(2,this)\"]'))");t('Like: insert do likes s post_id',s.log.some(l=>l.table==='likes'&&l.op==='insert'&&l.args.post_id===2),JSON.stringify(s.log));
     s.log.length=0;await s.ev("comment(2,Object.assign(document.querySelector('.com input'),{value:'Skvelé!'}))");t('Komentár: insert do comments',s.log.some(l=>l.table==='comments'&&l.op==='insert'&&l.args.body==='Skvelé!'&&l.args.post_id===2));
+    // záložka Telo: podzáložky, kompaktné formuláre
+    await s.ev("bodyTab='over'");await s.go('body');
+    t('Telo: Prehľad ukáže váhu, BMI a miery zoskupené (Trup, Ruky)',/88/.test(s.app().innerHTML)&&/Trup/.test(s.app().innerHTML)&&/Ruky/.test(s.app().innerHTML)&&/Ľ /.test(s.app().innerHTML));
+    t('Telo: tri podzáložky Prehľad, Meranie, Jedlo',[...s.app().querySelectorAll('.bodypg .tabs button')].map(b=>b.textContent).join()==='Prehľad,Meranie,Jedlo');
+    t('Telo: údaje sú zbalené do jedného riadka, keď už sú vyplnené',!s.app().querySelector('.bodypg details[open]'));
+    await s.ev("bodyTab='meas'");await s.go('body');
+    t('Telo: Meranie má dátum a váhu hore, obvody zbalené',!!s.app().querySelector('input[name=weight]')&&!!s.app().querySelector('input[name=day]')&&!s.app().querySelector('.bodypg details[open]')&&!!s.app().querySelector('input[name=bicep_l]'));
+    s.app().querySelector('input[name=weight]').value='87.5';s.app().querySelector('input[name=waist]').value='90';
+    s.log.length=0;await s.ev("saveMeasure({preventDefault(){},target:document.querySelector('form[onsubmit^=saveMeasure]')})");
+    const mi=s.log.find(l=>l.table==='measurements'&&l.op==='upsert');
+    t('Telo: meranie sa uloží iba s vyplnenými poľami',!!mi&&mi.args.weight===87.5&&mi.args.waist===90&&!('neck' in mi.args)&&mi.args.user_id===ME,JSON.stringify(mi));
+    await s.ev("bodyTab='food'");await s.go('body');
+    t('Telo: Jedlo má jednoduchý formulár (názov, kcal) a deň s kalóriami',!!s.app().querySelector('input[name=kcal]')&&/700/.test(s.app().innerHTML)&&/Zápisy \(1\)/.test(s.app().innerHTML));
+    s.app().querySelector('input[name=kcal]').value='350';s.app().querySelector('input[name=name]').value='Raňajky';
+    s.log.length=0;await s.ev("saveFood({preventDefault(){},target:document.querySelector('form[onsubmit^=saveFood]')})");
+    const fi=s.log.find(l=>l.table==='food'&&l.op==='insert');
+    t('Telo: jedlo sa uloží (názov, kcal, dnešný dátum)',!!fi&&fi.args.kcal==='350'&&fi.args.name==='Raňajky'&&/^\d{4}-\d{2}-\d{2}$/.test(fi.args.day),JSON.stringify(fi));
+    await s.ev("bodyTab='over'");
     // formulár aktivity
     await s.go('create/activity');const f=s.app().querySelector('form.act');
     f.querySelector('[name=minutes]').value='30';f.querySelector('[name=km]').value='5';

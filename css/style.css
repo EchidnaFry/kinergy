@@ -246,3 +246,11 @@ body.story-open{overflow:hidden}
 .chips.three{grid-template-columns:repeat(3,1fr)}.drop.slim{padding:18px 12px;margin-bottom:4px}
 .swatches{display:flex;gap:12px;flex-wrap:wrap}.swatches input{position:absolute;opacity:0;width:1px;margin:0}
 .swatches span{display:block;width:40px;height:40px;border-radius:50%;border:2px solid transparent;cursor:pointer}.swatches input:checked+span{border-color:#fff;box-shadow:0 0 0 2px var(--go)}.swatches input:focus-visible+span{outline:2px solid var(--go);outline-offset:2px}
+
+/* 026: prehľadnejšia záložka Telo */
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-bottom:6px}.fgrid.three{grid-template-columns:repeat(3,1fr)}
+.fgrid label{min-width:0;font-size:.8rem}.fgrid input,.fgrid select{margin-top:4px;padding:10px}
+.bodypg .card h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:14px 0 4px}.bodypg .card h3:first-child{margin-top:0}
+.bodypg .card details{margin-top:6px}.bodypg .card summary{padding:8px 0;min-height:40px}.bodypg .card form>button,.bodypg .card>button{margin-top:12px}
+.bodypg .card .big{font-size:1.4rem;color:var(--go)}.bodypg .card .row{padding:3px 0;flex-wrap:wrap}.mgroups p.mute{margin:10px 0 0}
+label.check{display:flex;align-items:center;margin-top:8px}label.check input{margin:0 8px 0 0}

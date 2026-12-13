@@ -20,34 +20,52 @@ async function bodyStats(uid,p,w,bmr,last){
  return `<div class="card">${rows.map(([l,v])=>`<div class="row"><span>${l}</span><b class="end">${v}</b></div>`).join('')}
  ${fat?'':`<p class="mute">Telesný tuk sa ukáže po zadaní: krk, ${p.sex==='m'?'brucho':'pás a boky'}.</p>`}</div>`;
 }
-async function bodyHtml(uid){
+// Záložka Telo je rozdelená na tri časti, aby sa nemuselo rolovať: Prehľad, Meranie (len moje) a Jedlo.
+let bodyTab='over';
+const BODY_GROUPS=[['Trup',[['neck','Krk'],['shoulders','Ramená'],['chest','Hruď'],['belly','Brucho (cez pupok)'],['waist','Pás (najužšie)'],['hips','Boky']]],
+ ['Ruky',[['bicep','Biceps',1],['forearm','Predlaktie',1]]],['Nohy',[['thigh','Stehno',1],['calf','Lýtko',1]]]];
+const bodyTabs=(on,mine)=>`<div class="tabs">${[['over','Prehľad'],...(mine?[['meas','Meranie']]:[]),['food','Jedlo']].map(([k,l])=>`<button class="sm ${on===k?'on':''}" onclick="bodyTab='${k}';render()">${l}</button>`).join('')}</div>`;
+const fld=(k,l,v,a='')=>`<label class="mute">${l}<input name="${k}" type="number" inputmode="decimal" step="0.1" value="${v??''}" ${a}></label>`;
+const bodyHtml=async uid=>`<div class="bodypg">${await bodyInner(uid)}</div>`;
+async function bodyInner(uid){
  const [pr,ms]=await Promise.all([sb.from('body_profiles').select().eq('user_id',uid),sb.from('measurements').select().eq('user_id',uid).order('day')]);
  const p=ok(pr)[0],rows=ok(ms),mine=uid===me.id,year=new Date().getFullYear();
  const series=k=>rows.filter(r=>r[k]!=null).map(r=>+r[k]);
- const w=series('weight').pop();
- let h='';
+ const w=series('weight').pop(),bmr=p&&w?10*w+6.25*p.height-5*(year-p.birth_year)+(p.sex==='m'?5:-161):null;
+ if(bodyTab==='meas'&&!mine||!['over','meas','food'].includes(bodyTab))bodyTab='over';
+ let h=bodyTabs(bodyTab,mine);
+ if(bodyTab==='food')return h+await foodHtml(uid,bmr);
+ if(bodyTab==='meas')return h+measureHtml(rows);
+ // Prehľad
  if(p&&w){
-  const age=year-p.birth_year,bmi=w/(p.height/100)**2,bmr=10*w+6.25*p.height-5*age+(p.sex==='m'?5:-161);
+  const bmi=w/(p.height/100)**2;
   h+=`<div class="stats"><span><b>${dec(w)}</b>kg</span><span><b>${dec(bmi)}</b>BMI</span><span><b>${Math.round(bmr)}</b>kcal v pokoji</span></div>`;
   h+=await bodyStats(uid,p,w,bmr,k=>series(k).pop());
  }
+ if(mine)h+=`<details class="card" ${p?'':'open'}><summary>${p?`Moje údaje <span class="mute">${p.sex==='m'?'muž':'žena'}, ${p.birth_year}, ${p.height} cm</span>`:'Najprv doplň svoje údaje'}</summary><form onsubmit="saveBodyProfile(event)">
+  <div class="fgrid three"><label class="mute">Pohlavie<select name="sex"><option value="m">Muž</option><option value="f" ${p?.sex==='f'?'selected':''}>Žena</option></select></label>
+  ${fld('birth_year','Rok narodenia',p?.birth_year,`required min="1900" max="${year-18}" step="1"`)}${fld('height','Výška (cm)',p?.height,'required min="120" max="230" step="1"')}</div>
+  <label class="check"><input type="checkbox" name="compete" ${p?.compete?'checked':''}> Chcem súťažiť v chudnutí</label><button>Uložiť údaje</button></form></details>`;
  const ws=series('weight');
  if(ws.length>1)h+=lineChart('Vývoj váhy',ws);
- const list=Object.entries(PARTS).map(([k,l])=>{const s=series(k);return s.length?`<div class="row"><span>${l}</span><span class="end"><b>${dec(s[s.length-1])}</b> <span class="mute">${s.length>1?diff(s[s.length-1]-s[0]):''}</span></span></div>`:''}).join('');
- h+=list?`<h2>Miery v cm a zmena od začiatku</h2><div class="card">${list}</div>`:'<p class="mute">Zatiaľ žiadne merania.</p>';
- const rest=p&&w?10*w+6.25*p.height-5*(year-p.birth_year)+(p.sex==='m'?5:-161):null;
- h+=await foodHtml(uid,rest);
- if(!mine)return h;
- const num=(k,l,v,a='')=>`<label class="mute">${l}<input name="${k}" type="number" inputmode="decimal" step="0.1" value="${v??''}" ${a}></label>`;
- return h+`<p class="mute">Všetko na tejto záložke vidí celá rodina.</p>
- <details ${p?'':'open'}><summary>Moje údaje</summary><form onsubmit="saveBodyProfile(event)">
- <label class="mute">Pohlavie<select name="sex"><option value="m">Muž</option><option value="f" ${p?.sex==='f'?'selected':''}>Žena</option></select></label>
- ${num('birth_year','Rok narodenia',p?.birth_year,`required min="1900" max="${year-18}" step="1"`)}${num('height','Výška (cm)',p?.height,'required min="120" max="230" step="1"')}
- <label><input type="checkbox" name="compete" ${p?.compete?'checked':''}> Chcem súťažiť v chudnutí</label><button>Uložiť údaje</button></form></details>
- <details><summary>Pridať meranie</summary><form onsubmit="saveMeasure(event)">
- <label class="mute">Dátum<input name="day" type="date" value="${new Date().toLocaleDateString('sv')}" max="${new Date().toLocaleDateString('sv')}" required></label>
- <p class="mute">Vyplň len to, čo si meral.</p>${Object.entries(PARTS).map(([k,l])=>num(k,l,null,k==='weight'?'min="35" max="300"':'min="10" max="250"')).join('')}<button>Uložiť meranie</button></form></details>
- ${rows.length?`<details><summary>História</summary>${[...rows].reverse().map(r=>`<div class="row"><span>${new Date(r.day).toLocaleDateString('sk')}${r.weight?', '+dec(r.weight)+' kg':''}</span><button class="sm end" onclick="removeMeasure('${r.day}')">Zmazať</button></div>`).join('')}</details>`:''}`;
+ const val=k=>{const s=series(k);return s.length?`<b>${dec(s[s.length-1])}</b>${s.length>1?` <span class="mute">${diff(s[s.length-1]-s[0])}</span>`:''}`:'<span class="mute">–</span>'};
+ const groups=BODY_GROUPS.map(([g,items])=>{
+  const lines=items.map(([k,l,pair])=>{
+   const has=pair?series(k+'_l').length||series(k+'_r').length:series(k).length;if(!has)return '';
+   return `<div class="row"><span>${l}</span><span class="end">${pair?`Ľ ${val(k+'_l')} · P ${val(k+'_r')}`:val(k)}</span></div>`}).join('');
+  return lines?`<h3>${g}</h3>${lines}`:''}).join('');
+ h+=groups?`<h2>Miery v cm</h2><div class="card mgroups">${groups}<p class="mute">Zmena je od prvého merania.</p></div>`:`<p class="mute">Zatiaľ žiadne merania.${mine?' Pridaj ich v časti Meranie.':''}</p>`;
+ if(mine)h+='<p class="mute">Všetko na tejto záložke vidí celá rodina.</p>';
+ return h;
+}
+function measureHtml(rows){
+ const today=new Date().toLocaleDateString('sv'),a='min="10" max="250"';
+ return `<form class="card" onsubmit="saveMeasure(event)">
+  <div class="fgrid"><label class="mute">Dátum<input name="day" type="date" value="${today}" max="${today}" required></label>${fld('weight','Váha (kg)',null,'min="35" max="300"')}</div>
+  <details><summary>Obvody tela (cm)</summary><p class="mute">Vyplň len to, čo si meral.</p>
+  ${BODY_GROUPS.map(([g,items])=>`<h3>${g}</h3><div class="fgrid">${items.map(([k,l,pair])=>pair?fld(k+'_l',l+' ľavý',null,a)+fld(k+'_r',l+' pravý',null,a):fld(k,l,null,a)).join('')}</div>`).join('')}</details>
+  <button>Uložiť meranie</button></form>
+  ${rows.length?`<details class="card"><summary>História (${rows.length})</summary>${[...rows].reverse().map(r=>`<div class="row"><span>${new Date(r.day).toLocaleDateString('sk')}${r.weight?', '+dec(r.weight)+' kg':''}</span><button class="sm end" onclick="removeMeasure('${r.day}')">Zmazať</button></div>`).join('')}</details>`:''}`;
 }
 async function saveBodyProfile(e){
  e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
@@ -106,18 +124,15 @@ async function foodHtml(uid,bmr){
  const days=[...new Set(food.map(f=>f.day))].sort().reverse().map(d=>{
   const f=food.filter(x=>x.day===d),eaten=sum(f,'kcal');
   const out=bmr?Math.round(bmr*1.2+acts.filter(a=>a.day===d&&a.kcal).reduce((s,a)=>s+Math.max(0,a.kcal-bmr*a.minutes/1440),0)):null;
-  return `<div class="card"><b>${d===t?'Dnes':short(d)}</b>
-   <div class="row"><span>Prijaté</span><b class="end">${dec(eaten)} kcal</b></div>
-   ${out?`<div class="row"><span>Spálené spolu, asi</span><b class="end">${dec(out)} kcal</b></div><div class="row"><span>Bilancia</span><b class="end">${diff(eaten-out)} kcal</b></div>`:''}
-   <p class="mute">Bielkoviny ${dec(sum(f,'protein'))} g, sacharidy ${dec(sum(f,'carbs'))} g, tuky ${dec(sum(f,'fat'))} g</p>
-   ${f.map(x=>`<div class="row"><span>${esc(x.name||'Jedlo')}, ${x.kcal} kcal</span>${mine?`<button class="sm end" onclick="removeFood(${x.id})">Zmazať</button>`:''}</div>`).join('')}</div>`}).join('');
- const num=(k,l,a)=>`<label class="mute">${l}<input name="${k}" type="number" inputmode="decimal" min="0" ${a}></label>`;
- return `<h2>Jedlo za 7 dní</h2>${days||'<p class="mute">Žiadny zápis. Je to dobrovoľné.</p>'}
- ${days?'<p class="mute">Bilancia sedí len vtedy, keď je zapísaný celý deň. Mínus znamená, že výdaj bol vyšší ako príjem.</p>':''}
- ${mine?`<details><summary>Pridať jedlo</summary><form onsubmit="saveFood(event)">
- <label class="mute">Dátum<input name="day" type="date" value="${t}" max="${t}" required></label>
- <label class="mute">Čo to bolo (nepovinné)<input name="name" maxlength="80"></label>
- ${num('kcal','Kalórie (kcal)','required min="1" max="5000" step="1"')}${num('protein','Bielkoviny (g)','step="0.1" max="500"')}${num('carbs','Sacharidy (g)','step="0.1" max="900"')}${num('fat','Tuky (g)','step="0.1" max="500"')}<button>Uložiť jedlo</button></form></details>`:''}`;
+  return `<div class="card"><div class="row"><b>${d===t?'Dnes':short(d)}</b><span class="end"><b class="big">${dec(eaten)}</b> kcal</span></div>
+   ${out?`<p class="mute">Výdaj asi ${dec(out)} kcal, bilancia <b>${diff(eaten-out)} kcal</b></p>`:''}
+   <p class="mute">Bielkoviny ${dec(sum(f,'protein'))} g · sacharidy ${dec(sum(f,'carbs'))} g · tuky ${dec(sum(f,'fat'))} g</p>
+   <details ${d===t?'open':''}><summary>Zápisy (${f.length})</summary>${f.map(x=>`<div class="row"><span>${esc(x.name||'Jedlo')}, ${x.kcal} kcal</span>${mine?`<button class="sm end" onclick="removeFood(${x.id})">Zmazať</button>`:''}</div>`).join('')}</details></div>`}).join('');
+ const add=mine?`<form class="card" onsubmit="saveFood(event)"><div class="fgrid"><label class="mute">Čo to bolo<input name="name" maxlength="80" placeholder="nepovinné"></label>${fld('kcal','Kalórie (kcal)','','required min="1" max="5000" step="1"')}</div>
+  <details><summary>Makrá a dátum (nepovinné)</summary><div class="fgrid">${fld('protein','Bielkoviny (g)','','max="500"')}${fld('carbs','Sacharidy (g)','','max="900"')}${fld('fat','Tuky (g)','','max="500"')}<label class="mute">Dátum<input name="day" type="date" value="${t}" max="${t}" required></label></div></details>
+  <button>Pridať jedlo</button></form>`:'';
+ return `${add}<h2>Posledných 7 dní</h2>${days||'<p class="mute">Žiadny zápis. Je to dobrovoľné.</p>'}
+ ${days?'<p class="mute">Bilancia sedí len vtedy, keď je zapísaný celý deň. Mínus znamená, že výdaj bol vyšší ako príjem.</p>':''}`;
 }
 async function saveFood(e){
  e.preventDefault();
