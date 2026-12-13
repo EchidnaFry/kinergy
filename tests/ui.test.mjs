@@ -103,8 +103,8 @@ for(const kind of ['empty','full','evil']){
   if(kind==='full'){
     // --- akcie
     await s.go('feed');s.log.length=0;
-    await s.ev("like(2,false)");t('Like: insert do likes s post_id',s.log.some(l=>l.table==='likes'&&l.op==='insert'&&l.args.post_id===2),JSON.stringify(s.log));
-    s.log.length=0;await s.ev("comment(2,{value:'Skvelé!',disabled:false})");t('Komentár: insert do comments',s.log.some(l=>l.table==='comments'&&l.op==='insert'&&l.args.body==='Skvelé!'&&l.args.post_id===2));
+    await s.ev("like(2,document.querySelector('button[onclick=\"like(2,this)\"]'))");t('Like: insert do likes s post_id',s.log.some(l=>l.table==='likes'&&l.op==='insert'&&l.args.post_id===2),JSON.stringify(s.log));
+    s.log.length=0;await s.ev("comment(2,Object.assign(document.querySelector('.com input'),{value:'Skvelé!'}))");t('Komentár: insert do comments',s.log.some(l=>l.table==='comments'&&l.op==='insert'&&l.args.body==='Skvelé!'&&l.args.post_id===2));
     // formulár aktivity
     await s.go('create/activity');const f=s.app().querySelector('form.act');
     f.querySelector('[name=minutes]').value='30';f.querySelector('[name=km]').value='5';

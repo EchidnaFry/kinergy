@@ -1,4 +1,4 @@
-const C='kinergy-v14',F=['./','index.html','manifest.json','css/style.css','js/config.js','js/app.js','js/dashboard.js','js/notifications.js','js/chat.js','js/challenges.js','js/badges.js','js/fitness.js','icons/icon-192.png','icons/icon-512.png','img/family.svg','img/mountain.svg','img/runner.svg','img/wave.webp'];
+const C='kinergy-v15',F=['./','index.html','manifest.json','css/style.css','js/config.js','js/app.js','js/dashboard.js','js/notifications.js','js/chat.js','js/challenges.js','js/badges.js','js/fitness.js','icons/icon-192.png','icons/icon-512.png','img/family.svg','img/mountain.svg','img/runner.svg','img/wave.webp'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 // Najprv sieť (vždy čerstvá appka), pri výpadku uložená kostra. Súkromné dáta (Supabase) sa neukladajú, lebo ide o iný pôvod.

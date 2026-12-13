@@ -6,7 +6,7 @@ async function challengesHtml(mode){
  if(mode==='family')return familyHtml();
  if(mode==='weekly')return weeklyHtml();
  if(mode==='daily')return dailyHtml();
- return `<h1>Challenges</h1><a class="card hero mountain" href="#ch/daily"><h2>Moja 30-dňová výzva</h2><p>Každý deň malý krok. Vždy je pripravená nová.</p></a><a class="card hero family" href="#ch/family"><h2>Family Challenge</h2><p>Spoločný cieľ celej rodiny.</p></a><a class="card hero runner" href="#ch/weekly"><h2>Weekly Challenge</h2><p>Týždenný súboj o body, od pondelka do nedele.</p></a><a class="card" href="#board"><h2>Rebríček</h2><p>Kto má koľko bodov.</p></a>`;
+ return `<h1>Challenges</h1><a class="card hero mountain" href="#ch/daily"><h2>Moja 30-dňová výzva</h2><p>Každý deň malý krok. Vždy je pripravená nová.</p></a><a class="card hero family" href="#ch/family"><h2>Family Challenge</h2><p>Spoločný cieľ celej rodiny.</p></a><a class="card hero runner" href="#ch/weekly"><h2>Weekly Challenge</h2><p>Týždenný súboj o body, od pondelka do nedele.</p></a>`;
 }
 async function familyHtml(){
  await sb.rpc('auto_challenge');

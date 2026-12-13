@@ -93,13 +93,13 @@ async function draw(n){
   if(uid){const m=who(uid),n=ok(await sb.from('posts').select('category').eq('author',uid));
    const st=ok(await sb.rpc('leaderboard',{period:'all'})).find(r=>r.user_id===uid);
    h=`<header class="profile">${av(m,'big')}<div><h1>${esc(m.name)}</h1><p class="mute">@${esc(m.username)}</p><p class="mute">${n.length} príspevkov, ${st?st.points:0} bodov</p></div></header><p>${esc(m.bio)}</p>
-   <div class="tabs">${uid===me.id?'<a class="btn" href="#settings">Upraviť profil</a>':''}<a class="btn alt" href="#stats/${uid}">Štatistiky</a><a class="btn alt" href="#cal/${uid}">Kalendár</a></div>`;
+   <div class="tabs">${uid===me.id?'<a class="btn" href="#settings">Upraviť profil</a>':`<a class="btn" href="#chat/${uid}">Napísať správu</a>`}<a class="btn alt" href="#stats/${uid}">Štatistiky</a><a class="btn alt" href="#cal/${uid}">Kalendár</a></div>`;
   }else h=logo+(view==='home'||view==='feed'?homeTabs('home'):'');
   h+=posts.map(p=>{const liked=p.likes.some(l=>l.user_id===me.id),mine=p.author===me.id;return `<article class="post"><div class="row">${person(p.author)}<details class="menu end"><summary aria-label="Možnosti príspevku">⋯</summary><div>
    <button onclick="share('post',${p.id})">Poslať do chatu</button><button onclick="shareOut(${p.id})">Zdieľať</button>
    ${mine&&p.activity_id&&p.activities?.source==='manual'?`<button onclick="location.hash='create/${p.activity_id}'">Upraviť</button>`:''}${mine||me.role==='admin'?`<button class="del" onclick="${p.activity_id?`removeActivity(${p.activity_id})`:`removePost(${p.id})`}">Zmazať</button>`:''}</div></details></div>
    <span class="mute when">${p.category==='Other'?'':p.category+', '}${new Date(p.created_at).toLocaleString('sk')}</span>${activityLine(p.activities)}${p.photo?`<img loading="lazy" decoding="async" src="${urls[p.photo]}" alt="${esc(p.caption)}">`:''}
-   <p>${esc(p.caption)}</p><div class="row"><button class="sm ${liked?'on':''}" aria-label="Páči sa mi" onclick="like(${p.id},${liked})">${ico('heart')} ${p.likes.length}</button></div>
+   <p>${esc(p.caption)}</p><div class="row"><button class="sm ${liked?'on':''}" aria-label="Páči sa mi" onclick="like(${p.id},this)">${ico('heart')} ${p.likes.length}</button></div>
    <details class="com" ${openCom.has(p.id)?'open':''} ontoggle="openCom[this.open?'add':'delete'](${p.id})"><summary class="mute">${p.comments.length?`Zobraziť komentáre (${p.comments.length})`:'Pridať komentár'}</summary>${p.comments.sort((a,b)=>a.id-b.id).map(c=>`<p><b>${esc(who(c.author).name)}</b> ${esc(c.body)}</p>`).join('')}
    <input placeholder="Komentár a Enter" enterkeyhint="send" maxlength="500" onkeydown="if(event.key==='Enter')comment(${p.id},this)"></details></article>`}).join('')||empty('Zatiaľ tu nič nie je.','Pridať prvý príspevok','#create');
  }
@@ -126,8 +126,20 @@ async function postStatus(btn){
 const openCom=new Set();
 async function shareOut(id){const url=location.origin+location.pathname+'#post/'+id;
  if(navigator.share)await navigator.share({title:'KINERGY',url}).catch(()=>{});else{await navigator.clipboard.writeText(url);say('Odkaz skopírovaný.')}}
-async function like(id,liked){ok(await(liked?sb.from('likes').delete().match({post_id:id,user_id:me.id}):sb.from('likes').insert({post_id:id})));render()}
-async function comment(id,el){const body=el.value.trim();if(!body)return;el.disabled=true;const r=await sb.from('comments').insert({post_id:id,body});el.disabled=false;ok(r);render()}
+// Lajk a komentár menia iba dané miesto, stránka sa neprekresľuje a neposúva.
+async function like(id,btn){
+ const paintLike=on=>{btn.classList.toggle('on',on);btn.lastChild.textContent=' '+(Number(btn.lastChild.textContent)+(on?1:-1))};
+ const on=!btn.classList.contains('on');btn.disabled=true;paintLike(on);
+ try{ok(await(on?sb.from('likes').insert({post_id:id}):sb.from('likes').delete().match({post_id:id,user_id:me.id})));pages.clear()}
+ catch{paintLike(!on)}finally{btn.disabled=false}
+}
+async function comment(id,el){
+ const body=el.value.trim();if(!body||el.disabled)return;el.disabled=true;
+ try{ok(await sb.from('comments').insert({post_id:id,body}));pages.clear();
+  el.insertAdjacentHTML('beforebegin',`<p><b>${esc(me.name)}</b> ${esc(body)}</p>`);el.value='';
+  el.parentNode.querySelector('summary').textContent=`Zobraziť komentáre (${el.parentNode.querySelectorAll('p').length})`}
+ finally{el.disabled=false}
+}
 async function removePost(id){
  if(!confirm('Zmazať príspevok?'))return;
  const [p]=ok(await sb.from('posts').select('photo').eq('id',id));
