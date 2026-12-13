@@ -13,7 +13,7 @@ const envFile=path.join(root,'.env');
 if(fs.existsSync(envFile))for(const l of fs.readFileSync(envFile,'utf8').split(/\r?\n/)){const m=l.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);if(m&&!l.trim().startsWith('#')&&env[m[1]]===undefined)env[m[1]]=m[2].replace(/^["']|["']$/g,'')}
 
 // --- súbory, ktoré sa nasadzujú
-const SHIP=['index.html','manifest.json','sw.js','_headers','css','js','icons'];
+const SHIP=['index.html','manifest.json','sw.js','_headers','css','js','icons','img'];
 const exists=p=>fs.existsSync(path.join(root,p));
 for(const f of ['index.html','manifest.json','sw.js','css/style.css','js/config.js','js/app.js','icons/icon-192.png','icons/icon-512.png'])if(!exists(f))bad(`Chýba povinný súbor: ${f}`);
 

@@ -1,4 +1,6 @@
 const EMOJI=['👍','❤️','💪','🔥','😂','👏'];
+// v databáze ostávajú pôvodné hodnoty, zobrazujú sa slovom
+const REACT={'👍':'Super','❤️':'Ľúbim','💪':'Sila','🔥':'Pecka','😂':'Haha','👏':'Potlesk'};
 let msgs=[],oldest=0,replyTo=null,more=true,loadingOld=false,focusOn='',seq=0;
 const onChat=()=>location.hash==='#chat';
 const nearBottom=el=>el.scrollHeight-el.scrollTop-el.clientHeight<80;
@@ -27,7 +29,7 @@ function listen(){
 }
 async function chatView(){
  app.innerHTML=`<div class="chat"><h1>Family Chat</h1><div id="list" aria-live="polite"></div><button id="newer" class="sm" hidden>↓ Nové správy</button>
- <div id="draft"></div><form id="send"><label class="clip" aria-label="Pridať fotku">📷<input id="photo" type="file" accept="image/*" hidden></label><textarea id="text" rows="1" maxlength="2000" placeholder="Správa"></textarea><button>Poslať</button></form></div>${navHtml('chat')}`;
+ <div id="draft"></div><form id="send"><label class="clip" aria-label="Pridať fotku">${ico('camera')}<input id="photo" type="file" accept="image/*" hidden></label><textarea id="text" rows="1" maxlength="2000" placeholder="Správa"></textarea><button>Poslať</button></form></div>${navHtml('chat')}`;
  msgs=[];oldest=0;more=true;replyTo=null;
  const list=$('list');
  list.onscroll=()=>{if(list.scrollTop<60)loadOlder();if(nearBottom(list)){$('newer').hidden=true;readAll()}};
@@ -72,7 +74,7 @@ async function shareCards(rows){
  if(ids('post').length)ok(await sb.from('posts').select('*,activities(*)').in('id',ids('post'))).forEach(p=>card('post',String(p.id),p.activities?`${TYPES[p.activities.type]}, ${p.activities.points} b.`:'Príspevok: '+p.category,who(p.author).name+' '+p.caption.slice(0,60)));
  if(ids('challenge').length)ok(await sb.from('challenges').select().in('id',ids('challenge'))).forEach(c=>card('challenge',String(c.id),'Family Challenge',c.title));
  if(ids('week').length){const r=ok(await sb.from('weekly_results').select().in('week',ids('week')).eq('place',1));
-  ids('week').forEach(w=>card('week',w,'Výsledok týždňa od '+dayText(w),r.filter(x=>x.week===w&&x.points>0).map(x=>`🏆 ${who(x.user_id).name}, ${x.points} b.`).join(' ')||'Bez víťaza'))}
+  ids('week').forEach(w=>card('week',w,'Výsledok týždňa od '+dayText(w),r.filter(x=>x.week===w&&x.points>0).map(x=>`${who(x.user_id).name}, ${x.points} b.`).join(' ')||'Bez víťaza'))}
  return cards;
 }
 async function paint(rows){
@@ -89,8 +91,8 @@ async function paint(rows){
   return `${sep}<div class="msg ${mine?'mine':''}" id="m${m.id}">${mine?'':av(who(m.author))}<div class="bubble" tabindex="0" onclick="this.parentNode.classList.toggle('open')">
   <small>${esc(who(m.author).name)} ${d.toLocaleTimeString('sk',{hour:'2-digit',minute:'2-digit'})}</small>
   ${m.deleted_at?'<i>Správa bola zmazaná</i>':`${p?`<p class="quote">${esc(who(p.author).name)}: ${esc(p.deleted_at?'zmazaná správa':p.body||'fotka')}</p>`:''}${m.photo?`<img src="${urls[m.photo]}" alt="Fotka v chate">`:''}${m.share_type?cards[m.share_type+m.share_id]||'<i>Obsah už nie je dostupný</i>':''}<p>${esc(m.body)}</p>`}
-  <div>${counts.map(([e,r])=>`<button class="sm ${r.some(x=>x.user_id===me.id)?'on':''}" onclick="event.stopPropagation();react(${m.id},'${e}')">${e} ${r.length}</button>`).join('')}</div></div>
-  ${m.deleted_at?'':`<div class="actions">${EMOJI.map(e=>`<button class="sm" onclick="react(${m.id},'${e}')">${e}</button>`).join('')}<button class="sm" onclick="reply(${m.id})">Odpovedať</button>${m.body?`<button class="sm" onclick="copyMsg(${m.id})">Kopírovať</button>`:''}${mine||me.role==='admin'?`<button class="sm" onclick="removeMsg(${m.id})">Zmazať</button>`:''}</div>`}</div>`}).join('')||empty('Zatiaľ žiadne správy. Napíš rodine prvú.');
+  <div>${counts.map(([e,r])=>`<button class="sm ${r.some(x=>x.user_id===me.id)?'on':''}" onclick="event.stopPropagation();react(${m.id},'${e}')">${REACT[e]} ${r.length}</button>`).join('')}</div></div>
+  ${m.deleted_at?'':`<div class="actions">${EMOJI.map(e=>`<button class="sm" onclick="react(${m.id},'${e}')">${REACT[e]}</button>`).join('')}<button class="sm" onclick="reply(${m.id})">Odpovedať</button>${m.body?`<button class="sm" onclick="copyMsg(${m.id})">Kopírovať</button>`:''}${mine||me.role==='admin'?`<button class="sm" onclick="removeMsg(${m.id})">Zmazať</button>`:''}</div>`}</div>`}).join('')||empty('Zatiaľ žiadne správy. Napíš rodine prvú.');
  if(opened)$(opened)?.classList.add('open');
  const fresh=last&&rows.at(-1)?.id>last;
  if(bottom){list.scrollTop=list.scrollHeight;readAll()}else{list.scrollTop=top;if(fresh)$('newer').hidden=false;updateBadge()}

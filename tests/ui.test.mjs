@@ -74,8 +74,8 @@ async function boot(kind,opts={}){
    async go(hash){w.location.hash=hash;await ev('render()');await sleep(15)}};
 }
 
-const ROUTES=[['home','Rodina tento týždeň'],['feed',''],['board','Leaderboard'],['ch','Challenges'],['ch/family','Family Challenge'],['ch/weekly','Weekly Challenge'],['create','Nová aktivita'],
- ['chat','Family Chat'],['notif','Upozornenia'],['settings','Nastavenia'],['me','Achievements'],['u/'+OT,'Ben'],['stats','Štatistiky'],['stats/'+OT,'Štatistiky'],['cal','Kalendár'],['cal/'+OT+'/'+iso().slice(0,7)+'/'+iso(),'Kalendár'],['post/1','']];
+const ROUTES=[['home','Rodina tento týždeň'],['feed',''],['board','Leaderboard'],['ch','Challenges'],['ch/family','Family Challenge'],['ch/weekly','Weekly Challenge'],['create','Nový príspevok'],['create/activity','Nová aktivita'],
+ ['chat','Family Chat'],['notif','Upozornenia'],['settings','Nastavenia'],['me','Upraviť profil'],['u/'+OT,'Ben'],['stats','Štatistiky'],['stats/'+OT,'Štatistiky'],['cal','Kalendár'],['cal/'+OT+'/'+iso().slice(0,7)+'/'+iso(),'Kalendár'],['post/1','']];
 
 for(const kind of ['empty','full','evil']){
   const s=await boot(kind);
@@ -90,7 +90,7 @@ for(const kind of ['empty','full','evil']){
       t(`[evil] trasa #${h.length>30?h.slice(0,16)+'…':h}: žiadny spustiteľný payload (XSS)`,bad.length===0,bad.map(e=>e.outerHTML.slice(0,120)).join(' | '));
     }
   }
-  const nav=s.app().querySelectorAll('nav button').length;t(`[${kind}] navigácia má 6 položiek + zvonček + nastavenia`,nav===6&&!!s.app().querySelector('.top a[href="#notif"]')&&!!s.app().querySelector('.top a[href="#settings"]'),String(nav));
+  const nav=s.app().querySelectorAll('nav button').length;t(`[${kind}] navigácia má 5 položiek + zvonček + nastavenia`,nav===5&&!!s.app().querySelector('.top a[href="#notif"]')&&!!s.app().querySelector('.top a[href="#settings"]'),String(nav));
   if(kind==='empty'){
     await s.go('feed');t('[empty] feed ukáže prázdny stav s odkazom na aktivitu',/Zatiaľ tu nič nie je/.test(s.app().innerHTML)&&!!s.app().querySelector('a[href="#create"]'));
     await s.go('notif');t('[empty] upozornenia: prázdny stav',/Zatiaľ žiadne upozornenia/.test(s.app().innerHTML));
@@ -106,7 +106,7 @@ for(const kind of ['empty','full','evil']){
     await s.ev("like(2,false)");t('Like: insert do likes s post_id',s.log.some(l=>l.table==='likes'&&l.op==='insert'&&l.args.post_id===2),JSON.stringify(s.log));
     s.log.length=0;await s.ev("comment(2,{value:'Skvelé!',disabled:false})");t('Komentár: insert do comments',s.log.some(l=>l.table==='comments'&&l.op==='insert'&&l.args.body==='Skvelé!'&&l.args.post_id===2));
     // formulár aktivity
-    await s.go('create');const f=s.app().querySelector('form.act');
+    await s.go('create/activity');const f=s.app().querySelector('form.act');
     f.querySelector('[name=minutes]').value='30';f.querySelector('[name=km]').value='5';
     s.log.length=0;await s.ev("saveActivity({preventDefault(){},target:document.querySelector('form.act')},0)");
     const ins=s.log.find(l=>l.table==='activities'&&l.op==='insert');
@@ -114,11 +114,11 @@ for(const kind of ['empty','full','evil']){
     t('Aktivita: nezapíše pole file ani cudzie polia',!!ins&&!('file' in ins.args)&&typeof ins.args.client_id==='string'&&ins.args.km===0,JSON.stringify(ins?.args));
     t('Aktivita: po uložení presmeruje na feed',s.w.location.hash==='#feed');
     // beh: km sa ukladá
-    await s.go('create');const f2=s.app().querySelector('form.act');f2.querySelector('input[value=Running]').checked=true;f2.querySelector('[name=minutes]').value='30';f2.querySelector('[name=km]').value='5';
+    await s.go('create/activity');const f2=s.app().querySelector('form.act');f2.querySelector('input[value=Running]').checked=true;f2.querySelector('[name=minutes]').value='30';f2.querySelector('[name=km]').value='5';
     s.log.length=0;await s.ev("saveActivity({preventDefault(){},target:document.querySelector('form.act')},0)");
     const r=s.log.find(l=>l.table==='activities'&&l.op==='insert');t('Beh 5 km: km=5 sa odošle',!!r&&r.args.type==='Running'&&r.args.km===5&&r.args.minutes===30,JSON.stringify(r?.args));
     // chyba servera pri aktivite sa zobrazí zrozumiteľne
-    const e1=await boot('full',{writeError:q=>q.table==='activities'?{code:'23514',message:'x'}:null});await e1.go('create');e1.app().querySelector('[name=minutes]').value='30';
+    const e1=await boot('full',{writeError:q=>q.table==='activities'?{code:'23514',message:'x'}:null});await e1.go('create/activity');e1.app().querySelector('[name=minutes]').value='30';
     await e1.ev("saveActivity({preventDefault(){},target:document.querySelector('form.act')},0)");t('Chyba 23514 pri aktivite: zrozumiteľná hláška (toast chyby)',/Skontroluj hodnoty/.test(e1.w.document.getElementById('msg').textContent)&&e1.w.document.getElementById('msg').className==='err');
     // výzvy
     await s.go('ch/family');s.log.length=0;await s.ev("act('join_challenge',7)");t('Pripojenie k výzve: rpc join_challenge',s.log.some(l=>l.rpc==='join_challenge'&&l.args.c===7));

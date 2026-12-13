@@ -6,31 +6,35 @@ const statsHtml=s=>`<div class="stats">${[[s.points,'bodov'],[s.activities,'akti
 const activityLine=a=>a?`<p><b class="pts">+${a.points} b.</b> ${TYPES[a.type]}, ${a.minutes} min${+a.km?', '+num(a.km)+' km':''}${a.steps?', '+num(a.steps)+' krokov':''}, ${new Date(a.day).toLocaleDateString('sk')}${a.start_time?' o '+a.start_time.slice(0,5):''} <span class="mute">(${SOURCES[a.source]})</span></p>`:'';
 
 async function boardHtml(){
- const rows=ok(await sb.rpc('leaderboard',{period})),max=Math.max(1,...rows.map(r=>r.points));
+ const rows=(await sb.rpc('apply_penalties'),ok(await sb.rpc('leaderboard',{period}))),max=Math.max(1,...rows.map(r=>r.points));
  const rank=r=>1+rows.filter(x=>x.points>r.points).length;
  const mine=rows.find(r=>r.user_id===me.id);
+ const lost=(await sb.from('penalties').select().order('id',{ascending:false}).limit(10)).data||[];
  const medal=r=>r.points>0&&rank(r)<=3?'m'+rank(r):'';
  return `<h1>Leaderboard</h1><div class="tabs">${[['week','Tento týždeň'],['month','Tento mesiac'],['all','Celkovo']].map(([k,l])=>`<button class="sm ${period===k?'on':''}" onclick="period='${k}';render()">${l}</button>`).join('')}</div>
  ${mine?`<p>Si na ${rank(mine)}. mieste, máš ${mine.points} bodov.</p>`:''}
- <div class="podium">${rows.slice(0,3).map(r=>`<a href="#u/${r.user_id}" class="${medal(r)}">${av(who(r.user_id),'big')}<b>${esc(who(r.user_id).name)}</b><span>${rank(r)}. miesto</span><span>${r.points} b.</span></a>`).join('')}</div>
- ${rows.map(r=>`<div class="rank ${r.user_id===me.id?'mine':''}"><b>${rank(r)}.</b>${person(r.user_id)}<span class="end">${r.points} b.</span><i style="width:${r.points/max*100}%"></i></div>`).join('')}
- <details><summary>Ako sa počítajú body</summary><p class="mute">Gym 1 b./min (max 90). Beh 10 b./km (max 150). Chôdza 4 b./km alebo 3 b./1000 krokov (max 80). Bicykel 3 b./km (max 150). Turistika 0,4 b./min + 4 b./km (max 150). Ostatné 0,7 b./min (max 60). Za jeden deň najviac 200 bodov. Týždeň začína v pondelok.</p></details>`;
+ <div class="podium">${rows.slice(0,3).map(r=>`<a href="#u/${r.user_id}" class="${medal(r)}">${av(who(r.user_id),'big')}<b>${esc(who(r.user_id).name)}</b>${medal(r)?`<img class="medal-img" src="img/medal${rank(r)}.webp" alt="">`:''}<span>${rank(r)}. miesto</span><span>${r.points} b.</span></a>`).join('')}</div>
+ ${rows.map(r=>`<div class="rank ${r.user_id===me.id?'mine':''}"><b>${rank(r)}.</b>${person(r.user_id)}<span class="end">${r.points} b.</span><i style="width:${Math.max(0,r.points)/max*100}%"></i></div>`).join('')}
+ ${lost.length?`<details><summary>Strhnuté body</summary>${lost.map(x=>`<p class="mute">${esc(who(x.user_id).name)}: −${x.points} b., ${esc(x.reason)}</p>`).join('')}</details>`:''}
+ <details><summary>Ako sa počítajú body</summary><p class="mute">Gym 1 b./min (max 90). Beh 10 b./km (max 150). Chôdza 4 b./km alebo 3 b./1000 krokov (max 80). Bicykel 3 b./km (max 150). Turistika 0,4 b./min + 4 b./km (max 150). Ostatné 0,7 b./min (max 60). Za jeden deň najviac 200 bodov. Mínus 20 b., ak pri nesplnenej týždennej výzve nedáš svoj diel, alebo ak nedokončíš rozbehnutú 30-dňovú (najneskôr do 40 dní). Týždeň začína v pondelok.</p></details>`;
 }
 
-async function createHtml(id){
+const createTabs=on=>`<div class="tabs">${[['create','Príspevok'],['create/activity','Aktivita']].map(([k,l])=>`<button class="sm ${on===k?'on':''}" onclick="location.hash='${k}'">${l}</button>`).join('')}</div>`;
+async function createHtml(arg){
+ if(!arg)return `<h1>Nový príspevok</h1>${createTabs('create')}<label class="drop">${ico('camera')}<span>Vybrať fotku</span><input id="sphoto" type="file" accept="image/*" onchange="this.previousElementSibling.textContent=this.files[0]?this.files[0].name:'Vybrať fotku'"></label><textarea id="status" maxlength="2000" rows="4" placeholder="Čo máš nové?" aria-label="Popis"></textarea><button onclick="postStatus(this)">Zverejniť</button>`;
+ const id=arg==='activity'?0:arg;
  const a=id?ok(await sb.from('activities').select().eq('id',id).single()):null;
  const iso=d=>d.toLocaleDateString('sv'),now=new Date(),min=new Date(now-7*864e5);
  const field=(k,l,v,step=1)=>`<label class="mute">${l}<input name="${k}" type="number" min="0" step="${step}" value="${v??''}"></label>`;
  const type=a?.type||'Gym',hm=now.toTimeString().slice(0,5);
- return `<h1>${a?'Upraviť aktivitu':'Nová aktivita'}</h1><form class="act" data-type="${type}" data-old="${esc(a?.photo)}" onsubmit="saveActivity(event,${a?a.id:0})">
+ return `<h1>${a?'Upraviť aktivitu':'Nová aktivita'}</h1>${a?'':createTabs('create/activity')}<form class="act" data-type="${type}" data-old="${esc(a?.photo)}" onsubmit="saveActivity(event,${a?a.id:0})">
  <div class="chips">${Object.entries(TYPES).map(([k,l])=>`<label><input type="radio" name="type" value="${k}" ${type===k?'checked':''} onchange="this.form.dataset.type=this.value"><span>${l}</span></label>`).join('')}</div>
  <div class="two"><label class="mute">Dátum<input name="day" type="date" value="${a?a.day:iso(now)}" ${a?'':`min="${iso(min)}"`} max="${iso(now)}" required></label>
  <label class="mute">Začiatok<input name="start_time" type="time" value="${a?(a.start_time||'').slice(0,5):hm}" ${a&&!a.start_time?'':'required'}></label></div>
  ${field('minutes','Trvanie (min)',a?.minutes)}<div class="f-km">${field('km','Vzdialenosť (km)',a?.km,0.01)}</div><div class="f-steps">${field('steps','Kroky',a?.steps)}</div>
  <textarea name="note" maxlength="2000" placeholder="Poznámka (nepovinná)">${esc(a?.note)}</textarea>
  <label class="mute">Fotka (nepovinná)<input name="file" type="file" accept="image/*"></label>
- <input type="hidden" name="client_id" value="${crypto.randomUUID()}"><button>Uložiť aktivitu</button></form>
- ${a?'':`<details><summary>Iba fotka bez bodov</summary><input id="file" type="file" accept="image/*"><select id="cat"><option>Nutrition</option><option>Personal achievement</option><option>Other</option></select><textarea id="cap" maxlength="2000" placeholder="Popis"></textarea><button onclick="publish(this)">Zdieľať fotku</button></details>`}`;
+ <input type="hidden" name="client_id" value="${crypto.randomUUID()}"><button>Uložiť aktivitu</button></form>`;
 }
 
 async function saveActivity(e,id){
