@@ -195,6 +195,7 @@ async function settingsHtml(){
  <label class="mute">Profilová fotka<input id="ava" type="file" accept="image/*"></label><button onclick="saveProfile(this)">Uložiť profil</button>
  ${me.role==='admin'?'<h2>Pozvánky</h2><p class="mute">Odkaz platí 7 dní a pre jedného človeka.</p><button onclick="invite()">Vytvoriť pozvánku</button><input id="link" readonly placeholder="Tu sa zobrazí odkaz" aria-label="Odkaz na pozvánku">':''}
  ${me.role==='admin'?await adminHtml():''}
+ ${themeHtml()}
  <h2>Upozornenia</h2>${await notifSettingsHtml()}
  <h2>Aplikácia</h2>${installHtml()}<button class="sm" onclick="logout()" style="margin-top:14px">Odhlásiť sa</button>`;
 }

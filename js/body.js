@@ -89,7 +89,7 @@ async function weightBoardHtml(){
  <p class="mute">Poradie podľa % z váhy od prvého merania. Ráta sa najviac 1 % za týždeň a nič pod BMI 18,5.</p></div>`;
 }
 const lineChart=(label,s)=>{const lo=Math.min(...s),span=Math.max(...s)-lo||1;
- return `<div class="card"><b>${label}</b> <span class="mute">${dec(s[0])} → ${dec(s[s.length-1])} (${diff(s[s.length-1]-s[0])})</span><svg class="chart" viewBox="0 0 300 100" role="img" aria-label="${label}: z ${dec(s[0])} na ${dec(s[s.length-1])}"><polyline fill="none" stroke="#5fd6a0" stroke-width="3" points="${s.map((v,i)=>`${5+i*290/(s.length-1)},${92-(v-lo)/span*84}`).join(' ')}"/></svg></div>`};
+ return `<div class="card"><b>${label}</b> <span class="mute">${dec(s[0])} → ${dec(s[s.length-1])} (${diff(s[s.length-1]-s[0])})</span><svg class="chart" viewBox="0 0 300 100" role="img" aria-label="${label}: z ${dec(s[0])} na ${dec(s[s.length-1])}"><polyline fill="none" style="stroke:var(--go)" stroke-width="3" points="${s.map((v,i)=>`${5+i*290/(s.length-1)},${92-(v-lo)/span*84}`).join(' ')}"/></svg></div>`};
 
 // Záložka Štatistiky: kalórie a vývoj mier za zvolené obdobie.
 async function progressHtml(uid){
