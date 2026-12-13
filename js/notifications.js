@@ -1,6 +1,17 @@
 const CATEGORIES={likes:'Liky',comments:'Komentáre',reactions:'Reakcie v chate',chat:'Správy v chate',challenges:'Family Challenge',weekly:'Víťaz a vyhodnotenie týždňa',achievements:'Odznaky',cheer:'Povzbudenia',reminder:'Večerná pripomienka'};
 const canPush=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&typeof VAPID_PUBLIC==='string'&&VAPID_PUBLIC.length>20;
 const b64=s=>Uint8Array.from(atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+// Presný dôvod, prečo push nejde (zobrazí sa v Nastaveniach).
+function pushWhy(){
+ const ua=navigator.userAgent;
+ if(!window.isSecureContext)return 'Appka nebeží cez HTTPS ('+location.protocol+'//'+location.host+'). Push funguje len na https:// adrese.';
+ if(/FBAN|FBAV|Instagram|Messenger|Line\/|Viber|Snapchat|TikTok|; wv\)/i.test(ua))return 'Appka je otvorená vo vstavanom prehliadači inej aplikácie (Facebook, Messenger, Instagram, Viber…). Tam push nejde. Otvor odkaz v Chrome.';
+ if(!('serviceWorker' in navigator))return 'Prehliadač nepodporuje service worker (v súkromnom okne alebo vo vstavanom prehliadači nejde). Použi Chrome v bežnom okne.';
+ if(!('PushManager' in window))return 'Prehliadač nepodporuje push (PushManager chýba). Použi Chrome alebo Samsung Internet v bežnom okne, nie v súkromnom.';
+ if(!('Notification' in window))return 'Prehliadač nepodporuje upozornenia.';
+ if(typeof VAPID_PUBLIC!=='string'||VAPID_PUBLIC.length<=20)return 'V appke chýba VAPID_PUBLIC (js/config.js alebo premenná pri builde), pozri PUSH.md.';
+ return '';
+}
 async function currentSub(){return canPush()?(await navigator.serviceWorker.ready).pushManager.getSubscription():null}
 
 async function bellCount(){
@@ -9,7 +20,7 @@ async function bellCount(){
 }
 async function notifSettingsHtml(){
  const off=ok(await sb.from('notification_settings').select())[0]?.off||[],sub=await currentSub();
- return `${canPush()?`<button onclick="togglePush()">${sub?'Vypnúť push na tomto zariadení':'Zapnúť push na tomto zariadení'}</button>`:'<p class="mute">Push tu nie je dostupný (nepodporovaný prehliadač alebo chýba nastavenie podľa PUSH.md). Na iPhone pridaj appku na plochu.</p>'}
+ return `${canPush()?`<button onclick="togglePush()">${sub?'Vypnúť push na tomto zariadení':'Zapnúť push na tomto zariadení'}</button>`:`<p class="mute">Push tu nie je dostupný. ${esc(pushWhy())} Na iPhone pridaj appku na plochu.</p>`}
  ${Object.entries(CATEGORIES).map(([k,l])=>`<label class="check"><input type="checkbox" value="${k}" ${off.includes(k)?'':'checked'} onchange="saveSettings()">${l}</label>`).join('')}`;
 }
 async function notificationsHtml(){
