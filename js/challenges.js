@@ -61,7 +61,7 @@ async function dailyHtml(){
  const day=Math.min(10,c.done+(doneToday?0:1)),rest=day%7===0;
  const swap='<button class="sm" onclick="dailySwap()" style="margin-top:14px">Chcem inú výzvu</button>';
  if(!c.level)return `<h1>10-dňová výzva</h1><div class="card"><h2>${esc(t.title)}</h2><p class="mute">Vyber si úroveň. Ak niečo bolí, prestaň.</p>
-  ${LEVELS.map((l,i)=>`<button onclick="dailyStart(${i+1})" style="margin-top:8px">${l.name}: od ${Math.round(t.base*l.x)} ${t.unit}, +${l.p} b. denne</button>`).join('')}</div>${swap}`;
+  ${LEVELS.slice(0,me.junior?3:4).map((l,i)=>`<button onclick="dailyStart(${i+1})" style="margin-top:8px">${l.name}: od ${Math.round(t.base*l.x)} ${t.unit}, +${l.p} b. denne</button>`).join('')}</div>${swap}`;
  return `<h1>10-dňová výzva</h1><div class="card"><h2>${esc(t.title)}</h2><p>Deň ${day} z 10: <b>${rest?'oddych':amount(day)+' '+t.unit}</b></p>
   ${doneToday?'<p class="mute">Dnes splnené. Ďalší deň sa odomkne zajtra.</p>':`<button onclick="dailyTick(this,${lv.p+(day>=10?lv.bonus:0)})">${rest?'Oddýchnuté':'Splnené'}</button>`}<p class="mute">Úroveň ${lv.name}: za každý splnený deň +${lv.p} b., za dokončenie všetkých 10 dní ešte +${lv.bonus} b. navyše.</p></div>
   <div class="cal">${[...Array(10)].map((_,i)=>`<a class="l${i<c.done?3:0}" title="${(i+1)%7?amount(i+1)+' '+t.unit:'oddych'}">${i+1}</a>`).join('')}</div>${swap}`;

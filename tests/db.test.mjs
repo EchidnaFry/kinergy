@@ -192,6 +192,31 @@ t('rebríček s bonusmi sa načíta',(await as(A.id,"select * from leaderboard('
  t('027 správca zmaže a vznikne nová',(await as(A.id,"delete from challenges where id=$1",[n.id])).ok&&(await as(A.id,"select auto_challenge()")).ok&&(await open()).length===1); await db.exec("delete from challenges; delete from activities; delete from notifications");
 }
 
+// --- 029: môj týždenný cieľ ---
+{await db.exec("delete from activities; delete from goal_wins");
+ await as(B.id,"insert into habit_prefs(weekly_goal,goal_kind) values(3,'gym') on conflict(user_id) do update set weekly_goal=3,goal_kind='gym'");
+ const w=(await db.query("select date_trunc('week',today())::date::text d")).rows[0].d;
+ const add=(n,type,m)=>db.query("insert into activities(author,type,day,minutes,km,client_id) values($1,$2,$3::date+$4::int,$5,case when $2='Gym' then 0 else 1 end,gen_random_uuid())",[B.id,type,w,n,m]);
+ const count=async()=>(await db.query("select goal_count($1,$2,'gym') n",[B.id,w])).rows[0].n;
+ await add(0,'Walking',10);await add(0,'Walking',11);t('029 20 min kardia nestačí',await count()===0);
+ await add(0,'Walking',12);await add(1,'Running',40);t('029 náhrada najviac raz',await count()===1);
+ await add(2,'Gym',70);await add(3,'Gym',45);
+ t('029 splnený cieľ: 40 b.',(await db.query("select points from goal_wins where user_id=$1",[B.id])).rows[0]?.points===40);
+ t('029 pripomienka a stav prejdú',(await as(B.id,"select auto_challenge()")).ok&&(await as(B.id,"select * from goal_status($1)",[B.id])).ok);
+ t('029 člen si nezapíše výhru sám',!(await as(B.id,"insert into goal_wins values($1,today(),today(),500)",[B.id])).ok);
+ await db.exec("delete from activities; delete from goal_wins; delete from habit_prefs; delete from notifications");
+}
+
+// --- 030: junior režim ---
+{t('030 člen si zapne junior režim',(await as(B.id,"update members set junior=true where id=$1",[B.id])).n===1);
+ await db.query("insert into penalties(user_id,points,reason) values($1,10,'junior test')",[B.id]);
+ t('030 junior nedostane trest',(await db.query("select 1 from penalties where reason='junior test'")).rows.length===0);
+ t('030 junior má úlohu na 60 %',Number((await db.query("select task_goal($1,150) g",[B.id])).rows[0].g)===90);
+ t('030 stav týždennej úlohy prejde',(await as(B.id,"select * from weekly_status()")).ok);
+ t('030 cudzí junior režim sa zmeniť nedá',(await as(B.id,"update members set junior=true where id=$1",[A.id])).n!==1);
+ await db.exec("update members set junior=false");
+}
+
 // --- 022: body za 30-dňovú výzvu, rodinná cesta ---
 {await db.exec("delete from penalties; delete from weekly_wins; delete from activities; delete from notifications");
  const pts=async u=>Number((await as(A.id,"select points from leaderboard('all') where user_id=$1",[u])).rows[0].points);

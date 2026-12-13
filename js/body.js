@@ -103,14 +103,14 @@ async function progressHtml(uid){
 
 const weekRows=async w=>ok(await sb.rpc('week_report',{w}))||[];
 const compareTable=rows=>rows.map((r,i)=>`<div class="card"><div class="row"><b>${i+1}.</b>${person(r.user_id)}<span class="end">${r.points} b.</span></div>
- <p class="mute">${r.activities} aktivít, ${dec(r.minutes)} min, ${dec(r.km)} km, ${dec(r.kcal)} kcal${r.kg!=null?', váha '+diff(+r.kg)+' kg':''}</p></div>`).join('');
+ <p class="mute">${r.activities} aktivít, ${dec(r.minutes)} min, ${dec(r.km)} km${who(r.user_id).junior||me.junior?'':`, ${dec(r.kcal)} kcal${r.kg!=null?', váha '+diff(+r.kg)+' kg':''}`}</p></div>`).join('');
 
 async function reportHtml(arg){
  const w=/^\d{4}-\d{2}-\d{2}$/.test(arg||'')?monday(arg):monday(bday());
  const [rows,prev]=await Promise.all([weekRows(w),weekRows(addDays(w,-7))]);
  const top=(k,l,unit)=>{const b=[...rows].sort((a,c)=>c[k]-a[k])[0];return b&&+b[k]>0?`<div class="row"><span>${l}</span><b class="end">${esc(who(b.user_id).name)}, ${dec(b[k])} ${unit}</b></div>`:''};
  const trend=rows.map(r=>{const d=r.minutes-(prev.find(p=>p.user_id===r.user_id)?.minutes||0);return `<div class="row">${person(r.user_id)}<span class="end">${diff(d)} min</span></div>`}).join('');
- const best=top('points','Najviac bodov','b.')+top('minutes','Najviac makal','min')+top('kcal','Najviac spálil','kcal')+top('km','Najviac kilometrov','km');
+ const best=top('points','Najviac bodov','b.')+top('minutes','Najviac makal','min')+(me.junior?'':top('kcal','Najviac spálil','kcal'))+top('km','Najviac kilometrov','km');
  return `<h1>Vyhodnotenie týždňa</h1><p class="mute">${short(w)} až ${short(addDays(w,6))}</p>
  <div class="tabs"><a class="btn alt" href="#report/${addDays(w,-7)}">Predošlý</a>${w<monday(bday())?`<a class="btn alt" href="#report/${addDays(w,7)}">Ďalší</a>`:''}</div>
  ${best?`<div class="card">${best}</div>${compareTable(rows)}<h2>Minúty oproti minulému týždňu</h2><div class="card">${trend}</div>`:'<p class="mute">V tomto týždni zatiaľ nie sú žiadne aktivity.</p>'}`;
