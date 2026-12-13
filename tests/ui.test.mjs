@@ -75,7 +75,7 @@ async function boot(kind,opts={}){
 }
 
 const ROUTES=[['home',''],['overview','Rodina tento týždeň'],['feed',''],['board','Leaderboard'],['ch','Challenges'],['ch/family','Family Challenge'],['ch/weekly','Weekly Challenge'],['create','Nový príspevok'],['create/activity','Nová aktivita'],
- ['chat','Rodinný chat'],['chat/f','Rodinný chat'],['notif','Upozornenia'],['settings','Nastavenia'],['me','Upraviť profil'],['u/'+OT,'Ben'],['stats','Štatistiky'],['stats/'+OT,'Štatistiky'],['cal','Kalendár'],['cal/'+OT+'/'+iso().slice(0,7)+'/'+iso(),'Kalendár'],['post/1','']];
+ ['chat','Rodinný chat'],['chat/f','Rodinný chat'],['notif','Upozornenia'],['settings','Nastavenia'],['me','Nastavenia'],['u/'+OT,'Ben'],['stats','Štatistiky'],['stats/'+OT,'Štatistiky'],['cal','Kalendár'],['cal/'+OT+'/'+iso().slice(0,7)+'/'+iso(),'Kalendár'],['post/1','']];
 
 for(const kind of ['empty','full','evil']){
   const s=await boot(kind);
@@ -90,7 +90,9 @@ for(const kind of ['empty','full','evil']){
       t(`[evil] trasa #${h.length>30?h.slice(0,16)+'…':h}: žiadny spustiteľný payload (XSS)`,bad.length===0,bad.map(e=>e.outerHTML.slice(0,120)).join(' | '));
     }
   }
-  await s.go('home');const nav=s.app().querySelectorAll('nav button').length;t(`[${kind}] navigácia má 5 položiek + zvonček + nastavenia`,nav===5&&!!s.app().querySelector('.top a[href="#notif"]')&&!!s.app().querySelector('.top a[href="#settings"]'),String(nav));
+  await s.go('home');const nav=s.app().querySelectorAll('nav button').length;t(`[${kind}] navigácia má 5 položiek + chat + zvonček (bez ozubeného kolieska)`,nav===5&&!!s.app().querySelector('.top a[href="#chat"]')&&!!s.app().querySelector('.top a[href="#notif"]')&&!s.app().querySelector('.top a[href="#settings"]'),String(nav));
+  await s.go('overview');t(`[${kind}] na Prehľade sa horný pruh (chat/zvonček) neukazuje`,!s.app().querySelector('.top'));
+  await s.go('me');t(`[${kind}] na vlastnom profile je menu s Nastaveniami (namiesto tlačidla)`,!!s.app().querySelector('header.profile .menu')&&!s.app().querySelector('a.btn[href="#settings"]'));
   if(kind==='empty'){
     await s.go('feed');t('[empty] feed ukáže prázdny stav s odkazom na aktivitu',/Zatiaľ tu nič nie je/.test(s.app().innerHTML)&&!!s.app().querySelector('a[href="#create"]'));
     await s.go('notif');t('[empty] upozornenia: prázdny stav',/Zatiaľ žiadne upozornenia/.test(s.app().innerHTML));

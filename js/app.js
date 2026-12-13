@@ -55,8 +55,8 @@ async function start(){
  listen();render();
 }
 const navHtml=view=>{const on={feed:'home',overview:'home',post:'home',stats:'me',cal:'me',u:'me'}[view]||view;
- const top=`<div class="top"><a href="#chat" aria-label="Správy">${ico('chat')}<em id="unread"></em></a><a href="#notif" aria-label="Upozornenia">${ico('bell')}<em id="bell"></em></a><a href="#settings" aria-label="Nastavenia">${ico('gear')}</a></div>`;
- return `${['home','feed','overview'].includes(view)?top:''}<nav aria-label="Hlavná navigácia">${NAV.map(([k,l,d])=>`<button class="${k==='create'?'fab ':''}${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="location.hash='${k}'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${l}</span></button>`).join('')}</nav>`};
+ const top=`<div class="top"><a href="#chat" aria-label="Správy">${ico('chat')}<em id="unread"></em></a><a href="#notif" aria-label="Upozornenia">${ico('bell')}<em id="bell"></em></a></div>`;
+ return `${['home','feed'].includes(view)?top:''}<nav aria-label="Hlavná navigácia">${NAV.map(([k,l,d])=>`<button class="${k==='create'?'fab ':''}${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="location.hash='${k}'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${l}</span></button>`).join('')}</nav>`};
 let rseq=0;
 async function render(){
  if(!me)return;
@@ -93,8 +93,8 @@ async function draw(n){
   const posts=ok(await q);await sign(posts.map(p=>p.photo));
   if(uid){const m=who(uid),n=ok(await sb.from('posts').select('category').eq('author',uid));
    const st=ok(await sb.rpc('leaderboard',{period:'all'})).find(r=>r.user_id===uid);
-   h=`<header class="profile">${av(m,'big')}<div><h1>${esc(m.name)}</h1><p class="mute">@${esc(m.username)}</p><p class="mute">${n.length} príspevkov, ${st?st.points:0} bodov</p></div></header><p>${esc(m.bio)}</p>
-   <div class="tabs">${uid===me.id?'<a class="btn" href="#settings">Upraviť profil</a>':`<a class="btn" href="#chat/${uid}">Napísať správu</a>`}<a class="btn alt" href="#stats/${uid}">Štatistiky</a><a class="btn alt" href="#cal/${uid}">Kalendár</a></div>`;
+   h=`<header class="profile">${av(m,'big')}<div><h1>${esc(m.name)}</h1><p class="mute">@${esc(m.username)}</p><p class="mute">${n.length} príspevkov, ${st?st.points:0} bodov</p></div>${uid===me.id?`<details class="menu end"><summary aria-label="Možnosti profilu">⋯</summary><div><button onclick="location.hash='settings'">Nastavenia</button></div></details>`:''}</header><p>${esc(m.bio)}</p>
+   <div class="tabs">${uid===me.id?'':`<a class="btn" href="#chat/${uid}">Napísať správu</a>`}<a class="btn alt" href="#stats/${uid}">Štatistiky</a><a class="btn alt" href="#cal/${uid}">Kalendár</a></div>`;
   }else h=logo+(view==='home'||view==='feed'?homeTabs('home'):'');
   h+=posts.map(p=>{const liked=p.likes.some(l=>l.user_id===me.id),mine=p.author===me.id;return `<article class="post"><div class="row">${person(p.author)}<details class="menu end"><summary aria-label="Možnosti príspevku">⋯</summary><div>
    <button onclick="share('post',${p.id})">Poslať do chatu</button><button onclick="shareOut(${p.id})">Zdieľať</button>
