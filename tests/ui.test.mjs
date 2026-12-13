@@ -154,6 +154,14 @@ for(const kind of ['empty','full','evil']){
     s.log.length=0;await s.ev("journeyReward(2,Object.assign(document.createElement('input'),{value:'Pizza'}))");
     t('Rodinná cesta: správca upraví odmenu (update len reward)',s.log.some(l=>l.table==='journey_stops'&&l.op==='update'&&l.args.reward==='Pizza'&&Object.keys(l.args).length===1),JSON.stringify(s.log));
     await s.go('overview');t('Prehľad: karta rodinnej cesty',/href="#ch\/journey"/.test(s.app().innerHTML));
+    // status bez fotky a zväčšená profilovka
+    await s.go('home');t('Status: pole „Čo máš nové?“ je na úvodnej strane',!!s.app().querySelector('#qstatus'));
+    s.w.document.getElementById('qstatus').value='Ideme do hory';s.log.length=0;await s.ev("quickStatus(document.getElementById('qstatus'))");
+    t('Status: insert príspevku bez fotky',s.log.some(l=>l.table==='posts'&&l.op==='insert'&&l.args.caption==='Ideme do hory'&&l.args.photo===null),JSON.stringify(s.log));
+    s.log.length=0;s.w.document.getElementById('qstatus').value='   ';await s.ev("quickStatus(document.getElementById('qstatus'))");t('Status: prázdny text sa neodošle',!s.log.some(l=>l.table==='posts'));
+    await s.ev("urls['x/av.jpg']='https://files.test/x/av.jpg';members.find(m=>m.id==='"+OT+"').avatar='x/av.jpg';zoomAvatar('"+OT+"')");
+    t('Profilovka: zväčšenie otvorí obrázok na celú obrazovku',s.w.document.querySelector('.zoom img')?.getAttribute('src')==='https://files.test/x/av.jpg');
+    s.w.document.querySelector('.zoom').click();t('Profilovka: ťuknutím sa zavrie',!s.w.document.querySelector('.zoom'));
     // správa súťaže (správca v Nastaveniach)
     await s.go('settings');t('Admin: sekcia Správa súťaže a zoznam členov s Odstrániť',/Správa súťaže/.test(s.app().innerHTML)&&s.app().querySelectorAll('button[onclick^="adminRemove"]').length===1);
     s.log.length=0;await s.ev("adminPause(true)");t('Admin: pozastavenie volá rpc admin_set_paused(true)',s.log.some(l=>l.rpc==='admin_set_paused'&&l.args.p===true));

@@ -205,3 +205,9 @@ a.card.hero.journey{background:linear-gradient(90deg,#06100cf2 40%,#06100c66),li
 
 /* 023: správa súťaže */
 button.danger{background:#f2552d;color:#fff}.card.paused-note{border-color:#f5c542}
+
+/* 024: zväčšená profilovka a rýchly status */
+button.avbtn{width:auto;margin:0;padding:0;background:none;border-radius:50%;line-height:0;flex:none}
+.zoom{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:#000d;cursor:zoom-out}
+.zoom img{max-width:100%;max-height:100%;border-radius:20px;object-fit:contain;box-shadow:0 10px 40px #000}
+.compose{display:flex;gap:8px;align-items:center;margin-bottom:14px}.compose input{margin:0;flex:1}.compose button{flex:none;background:var(--go);color:#062015;font-weight:800}

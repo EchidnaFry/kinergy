@@ -98,7 +98,7 @@ async function draw(n){
   const wu=view==='wall'?(members.some(x=>x.id===arg)?arg:me.id):null;
   if(wu)q=q.eq('author',wu);
   const posts=ok(await q);await sign(posts.map(p=>p.photo));
-  h=(wu?await profileTop(wu,'wall'):logo)+(view==='home'||view==='feed'?homeTabs('home'):'')+(view==='post'?'<button class="sm back" onclick="history.length>1?history.back():location.hash=\'home\'">‹ Späť</button>':'');
+  h=(wu?await profileTop(wu,'wall'):logo)+(view==='home'||view==='feed'?homeTabs('home')+statusBox():'')+(view==='post'?'<button class="sm back" onclick="history.length>1?history.back():location.hash=\'home\'">‹ Späť</button>':'');
   h+=posts.map(p=>{const liked=p.likes.some(l=>l.user_id===me.id),mine=p.author===me.id;return `<article class="post"><div class="row">${person(p.author)}<details class="menu end"><summary aria-label="Možnosti príspevku">⋯</summary><div>
    <button onclick="share('post',${p.id})">Poslať do chatu</button><button onclick="shareOut(${p.id})">Zdieľať</button>
    ${mine&&p.activity_id&&p.activities?.source==='manual'?`<button onclick="location.hash='create/${p.activity_id}'">Upraviť</button>`:''}${mine||me.role==='admin'?`<button class="del" onclick="${p.activity_id?`removeActivity(${p.activity_id})`:`removePost(${p.id})`}">Zmazať</button>`:''}</div></details></div>
@@ -118,7 +118,7 @@ async function draw(n){
 async function profileTop(uid,on){
  const m=who(uid),[cnt,lb]=await Promise.all([sb.from('posts').select('id',{count:'exact',head:true}).eq('author',uid),sb.rpc('leaderboard',{period:'all'})]);
  ok(cnt);const st=ok(lb).find(r=>r.user_id===uid),mine=uid===me.id;
- return `<header class="profile">${av(m,'big')}<div><h1>${esc(m.name)}</h1><p class="mute">@${esc(m.username)}</p><p class="mute">${cnt.count||0} príspevkov, ${st?st.points:0} bodov</p></div>${mine?`<details class="menu end"><summary aria-label="Možnosti profilu">⋯</summary><div><button onclick="location.hash='settings'">Nastavenia</button></div></details>`:''}</header>
+ return `<header class="profile">${urls[m.avatar]?`<button type="button" class="avbtn" onclick="zoomAvatar('${esc(m.id)}')" aria-label="Zväčšiť profilovú fotku">${av(m,'big')}</button>`:av(m,'big')}<div><h1>${esc(m.name)}</h1><p class="mute">@${esc(m.username)}</p><p class="mute">${cnt.count||0} príspevkov, ${st?st.points:0} bodov</p></div>${mine?`<details class="menu end"><summary aria-label="Možnosti profilu">⋯</summary><div><button onclick="location.hash='settings'">Nastavenia</button></div></details>`:''}</header>
  ${m.bio?`<p>${esc(m.bio)}</p>`:''}${mine?'':`${cheerButtons(uid)}<a class="btn alt" href="#chat/${uid}">Napísať správu</a>`}
  <div class="ptabs" role="navigation" aria-label="Profil">${[['photos','Fotky',mine?'#me':'#u/'+uid],['wall','Nástenka','#wall/'+uid],['stats','Štatistiky','#stats/'+uid],['cal','Kalendár','#cal/'+uid],['body','Telo','#body/'+uid],['habits','Návyky','#habits/'+uid]].map(([k,l,h])=>`<a href="${h}" class="${on===k?'on':''}" aria-label="${l}" title="${l}" ${on===k?'aria-current="page"':''}>${ico(k)}</a>`).join('')}</div>`;
 }
@@ -144,6 +144,19 @@ async function postStatus(btn){
  try{const photo=f?await upload(f,1280):null;ok(await sb.from('posts').insert({photo,category:'Other',caption}));say('Zverejnené.');location.hash='feed'}finally{btn.disabled=false}
 }
 const openCom=new Set();
+// Rýchly status priamo na úvodnej strane (bez fotky). Fotku a dlhší text pridáš cez Pridať > Príspevok.
+const statusBox=()=>`<div class="compose"><input id="qstatus" maxlength="2000" placeholder="Čo máš nové? Napr. ideme do hory" aria-label="Status" enterkeyhint="send" onkeydown="if(event.key==='Enter')quickStatus(this)"><button class="sm" onclick="quickStatus($('qstatus'))">Zdieľať</button></div>`;
+async function quickStatus(el){
+ const caption=el.value.trim();if(!caption||el.disabled)return;el.disabled=true;
+ try{ok(await sb.from('posts').insert({photo:null,category:'Other',caption}));el.value='';pages.clear();say('Zverejnené.');await render()}finally{el.disabled=false}
+}
+// Profilová fotka na celú obrazovku. Ťuknutím alebo Esc sa zavrie.
+function zoomAvatar(id){
+ const m=who(id),src=urls[m.avatar];if(!src)return;
+ document.querySelector('.zoom')?.remove();
+ const z=document.createElement('div');z.className='zoom';z.setAttribute('role','dialog');z.setAttribute('aria-label','Profilová fotka: '+m.name);
+ const img=document.createElement('img');img.src=src;img.alt=m.name;z.append(img);z.onclick=()=>z.remove();document.body.append(z);
+}
 async function shareOut(id){const url=location.origin+location.pathname+'#post/'+id;
  if(navigator.share)await navigator.share({title:'KINERGY',url}).catch(()=>{});else{await navigator.clipboard.writeText(url);say('Odkaz skopírovaný.')}}
 // Lajk a komentár menia iba dané miesto, stránka sa neprekresľuje a neposúva.
@@ -172,7 +185,7 @@ async function saveProfile(btn){
  if(!d.name)return fail('Meno nesmie byť prázdne.');
  if(!/^[a-z0-9_.]{3,20}$/.test(d.username))return fail('Používateľské meno: 3 až 20 malých písmen, čísel, bodiek alebo podčiarkovníkov.');
  btn.disabled=true;
- try{if(f)d.avatar=await upload(f,400);
+ try{if(f)d.avatar=await upload(f,1000);
   ok(await sb.from('members').update(d).eq('id',me.id));say('Profil uložený.');await render()}
  finally{btn.disabled=false}
 }
@@ -213,5 +226,5 @@ const closePops=t=>{
  const q=document.getElementById('qs');if(q&&!q.hidden&&(!t||!q.parentNode.contains(t)))q.hidden=true;
 };
 document.addEventListener('click',e=>closePops(e.target));
-addEventListener('keydown',e=>{if(e.key==='Escape')closePops()});
+addEventListener('keydown',e=>{if(e.key==='Escape'){closePops();document.querySelector('.zoom')?.remove()}});
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');watchUpdates()}
