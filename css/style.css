@@ -289,6 +289,8 @@ input[type=date]::-webkit-calendar-picker-indicator{opacity:.7}
 .sheet .pm b{font-size:1rem}
 .sheet .pm small{color:var(--mute);font-size:.8rem;font-weight:400}
 .sheet .gifi{flex:none;width:28px;font-style:normal;font-size:.62rem;font-weight:800;text-align:center;color:var(--go);border:1.6px solid var(--go);border-radius:6px;padding:3px 0;line-height:1}
-#gifp{height:min(72dvh,600px);display:flex;flex-direction:column}
+#gifp{height:min(72dvh,600px)}
+#gifp:not([hidden]){display:flex;flex-direction:column}
+#gifp[hidden],#plusm[hidden],#sheetbg[hidden]{display:none!important}
 #gifp #gifq{margin:0 0 8px;flex:none}
 #gifr{flex:1;min-height:0;overflow-y:auto;columns:2;column-gap:6px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
