@@ -56,7 +56,8 @@ async function chatView(arg){
  if(!arg)return chatList();
  peer=members.some(m=>m.id===arg&&m.id!==me.id)?arg:null;
  app.innerHTML=`<div class="chat"><h1><a href="#chat" aria-label="Späť">‹</a> ${peer?esc(who(peer).name):'Rodinný chat'}</h1><div id="list" aria-live="polite"></div><button id="newer" class="sm" hidden>↓ Nové správy</button>
- <div id="draft"></div><form id="send">${peer?'':`<label class="clip" aria-label="Pridať fotku">${ico('camera')}<input id="photo" type="file" accept="image/*" hidden></label>`}<textarea id="text" rows="1" maxlength="2000" placeholder="Správa"></textarea><button>Poslať</button></form></div>${navHtml('chat')}`;
+ <div id="gifp" hidden><input id="gifq" type="search" placeholder="Hľadaj GIF (napr. bravo, tanec)" aria-label="Hľadať GIF" oninput="gifTyped()" autocomplete="off"><div id="gifr"></div><p class="mute gifby">Powered by GIPHY</p></div>
+ <div id="draft"></div><form id="send">${peer?'':`<label class="clip" aria-label="Pridať fotku">${ico('camera')}<input id="photo" type="file" accept="image/*" hidden></label>`}${gifOn()?`<button type="button" class="gifbtn" onclick="gifOpen()" aria-label="Poslať GIF">GIF</button>`:''}<textarea id="text" rows="1" maxlength="2000" placeholder="Správa"></textarea><button>Poslať</button></form></div>${navHtml('chat')}`;
  msgs=[];oldest=0;more=true;replyTo=null;
  const list=$('list');
  list.onscroll=()=>{if(list.scrollTop<60)loadOlder();if(nearBottom(list)){$('newer').hidden=true;readAll()}};
@@ -66,12 +67,38 @@ async function chatView(arg){
 }
 function drawDraft(){
  const f=$('photo')?.files[0];
- $('draft').innerHTML=(replyTo?`<p class="quote">Odpoveď: ${esc(replyTo.body||'fotka')}</p>`:'')+(f?`<img src="${URL.createObjectURL(f)}" alt="Náhľad">`:'')+(replyTo||f?'<button class="sm" onclick="cancelDraft()">Zrušiť</button>':'');
+ $('draft').innerHTML=(replyTo?`<p class="quote">Odpoveď: ${esc(msgText(replyTo.body)||'fotka')}</p>`:'')+(f?`<img src="${URL.createObjectURL(f)}" alt="Náhľad">`:'')+(replyTo||f?'<button class="sm" onclick="cancelDraft()">Zrušiť</button>':'');
 }
 function cancelDraft(){replyTo=null;if($('photo'))$('photo').value='';drawDraft()}
+// GIFky: v správe je uložený iba odkaz na GIPHY v tvare "[gif]https://media….giphy.com/…" (bez zmeny databázy)
+const GIF_RE=/^\[gif\](https:\/\/(?:media[0-9]*|i)\.giphy\.com\/[A-Za-z0-9_\-=.\/]+)$/;
+const gifOf=b=>GIF_RE.exec(b||'')?.[1]||null;
+const msgText=b=>gifOf(b)?'GIF':b;
+const gifOn=()=>typeof GIPHY_KEY==='string'&&GIPHY_KEY.length>10;
+let gifTimer=0;
+function gifOpen(){const p=$('gifp');if(!p)return;p.hidden=!p.hidden;if(!p.hidden){$('gifq').value='';gifLoad('');$('gifq').focus()}}
+function gifTyped(){clearTimeout(gifTimer);gifTimer=setTimeout(()=>gifLoad($('gifq').value.trim()),400)}
+async function gifLoad(q){
+ const box=$('gifr');if(!box)return;box.innerHTML='<p class="mute">Načítavam…</p>';
+ try{
+  const u=`https://api.giphy.com/v1/gifs/${q?'search':'trending'}?api_key=${encodeURIComponent(GIPHY_KEY)}&limit=24&rating=pg&bundle=messaging_non_clips${q?'&q='+encodeURIComponent(q):''}`;
+  const r=await fetch(u);if(!r.ok)throw new Error(r.status);
+  const items=((await r.json()).data||[]).map(g=>{const t=g.images?.fixed_height_small?.url,f=g.images?.fixed_height?.url;if(!t||!f)return null;
+   const clean=x=>{const a=new URL(x);return a.origin+a.pathname};try{const s=clean(f),th=clean(t);return GIF_RE.test('[gif]'+s)&&GIF_RE.test('[gif]'+th)?{s,th,alt:g.title||'GIF'}:null}catch{return null}}).filter(Boolean);
+  if($('gifr')!==box)return;
+  box.innerHTML=items.length?items.map(g=>`<img src="${g.th}" alt="${esc(g.alt)}" loading="lazy" data-g="${g.s}" onclick="gifSend(this.dataset.g)">`).join(''):'<p class="mute">Nič sa nenašlo.</p>';
+ }catch{box.innerHTML='<p class="mute">GIFky sa nepodarilo načítať. Skús to neskôr.</p>'}
+}
+async function gifSend(url){
+ if(!GIF_RE.test('[gif]'+url))return;
+ const row={body:'[gif]'+url,reply_to:replyTo?.id??null};if(peer)row.recipient=peer;
+ ok(await sb.from('messages').insert(row));
+ if($('gifp'))$('gifp').hidden=true;
+ cancelDraft();await loadChat();$('list').scrollTop=$('list').scrollHeight;readAll();
+}
 async function send(e){
  e.preventDefault();
- const body=$('text').value.trim(),f=$('photo')?.files[0],btn=e.target.querySelector('button');
+ const body=$('text').value.trim(),f=$('photo')?.files[0],btn=e.target.querySelector('button:not([type=button])');
  if(!body&&!f)return;
  btn.disabled=true;
  try{
@@ -119,9 +146,9 @@ async function paint(rows){
   const counts=EMOJI.map(e=>[e,m.reactions.filter(r=>r.emoji===e)]).filter(([,r])=>r.length);
   return `${sep}<div class="msg ${mine?'mine':''}" id="m${m.id}">${mine?'':av(who(m.author))}<div class="bubble" tabindex="0" onclick="tapMsg(this)" onpointerdown="hold(this)" onpointerup="unhold()" onpointerleave="unhold()" onpointercancel="unhold()" oncontextmenu="return false">
   <small>${esc(who(m.author).name)} ${d.toLocaleTimeString('sk',{hour:'2-digit',minute:'2-digit'})}</small>
-  ${m.deleted_at?'<i>Správa bola zmazaná</i>':`${p?`<p class="quote">${esc(who(p.author).name)}: ${esc(p.deleted_at?'zmazaná správa':p.body||'fotka')}</p>`:''}${m.photo?`<img src="${urls[m.photo]}" alt="Fotka v chate">`:''}${m.share_type?cards[m.share_type+m.share_id]||'<i>Obsah už nie je dostupný</i>':''}<p>${esc(m.body)}</p>`}
+  ${m.deleted_at?'<i>Správa bola zmazaná</i>':`${p?`<p class="quote">${esc(who(p.author).name)}: ${esc(p.deleted_at?'zmazaná správa':msgText(p.body)||'fotka')}</p>`:''}${m.photo?`<img src="${urls[m.photo]}" alt="Fotka v chate">`:''}${m.share_type?cards[m.share_type+m.share_id]||'<i>Obsah už nie je dostupný</i>':''}${gifOf(m.body)?`<img class="gif" src="${gifOf(m.body)}" alt="GIF" loading="lazy">`:`<p>${esc(m.body)}</p>`}`}
   <div>${counts.map(([e,r])=>`<button class="sm ${r.some(x=>x.user_id===me.id)?'on':''}" onclick="event.stopPropagation();react(${m.id},'${e}')">${e} ${r.length}</button>`).join('')}</div></div>
-  ${m.deleted_at?'':`<div class="actions">${EMOJI.map(e=>`<button class="sm" onclick="react(${m.id},'${e}')">${e}</button>`).join('')}<button class="sm" onclick="reply(${m.id})">Odpovedať</button>${m.body?`<button class="sm" onclick="copyMsg(${m.id})">Kopírovať</button>`:''}${mine||me.role==='admin'?`<button class="sm" onclick="removeMsg(${m.id})">Zmazať</button>`:''}</div>`}</div>`}).join('')||empty('Zatiaľ žiadne správy. Napíš prvú.');
+  ${m.deleted_at?'':`<div class="actions">${EMOJI.map(e=>`<button class="sm" onclick="react(${m.id},'${e}')">${e}</button>`).join('')}<button class="sm" onclick="reply(${m.id})">Odpovedať</button>${m.body&&!gifOf(m.body)?`<button class="sm" onclick="copyMsg(${m.id})">Kopírovať</button>`:''}${mine||me.role==='admin'?`<button class="sm" onclick="removeMsg(${m.id})">Zmazať</button>`:''}</div>`}</div>`}).join('')||empty('Zatiaľ žiadne správy. Napíš prvú.');
  if(opened)$(opened)?.classList.add('open');
  const fresh=last&&rows.at(-1)?.id>last;
  if(bottom){list.scrollTop=list.scrollHeight;readAll()}else{list.scrollTop=top;if(fresh)$('newer').hidden=false;updateBadge()}

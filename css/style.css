@@ -267,3 +267,11 @@ input[type=date]::-webkit-calendar-picker-indicator{opacity:.7}
 .themes button.on,.themes label.tc.on{border-color:var(--go);box-shadow:var(--glow);color:var(--go)}
 .themes label.tc input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;border:0}
 .themes label.tc span{pointer-events:none}
+.gifbtn{font-size:.8rem;font-weight:800;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--go);cursor:pointer;flex:none}
+#gifp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;margin:6px 0}
+#gifp #gifq{margin:0 0 8px}
+#gifr{max-height:38vh;overflow-y:auto;columns:2;column-gap:6px;-webkit-overflow-scrolling:touch}
+#gifr img{display:block;width:100%;margin:0 0 6px;border-radius:8px;cursor:pointer;break-inside:avoid;background:var(--line);min-height:50px}
+#gifr p{column-span:all}
+.gifby{text-align:right;font-size:.7rem;margin:6px 2px 0}
+.bubble img.gif{max-height:220px;width:auto;max-width:100%}

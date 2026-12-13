@@ -6,7 +6,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const files=[...html.matchAll(/<script (?:defer )?src="(js\/[^"]+)"/g)].map(m=>m[1]);
 let code='',map=[];for(const f of files){const t=fs.readFileSync(path.join(root,f),'utf8');map.push([code.split('\n').length,f]);code+=t+'\n'}
 const eslint=new ESLint({overrideConfigFile:true,overrideConfig:[{files:['sw.js'],languageOptions:{globals:globals.serviceworker}},{
-  files:['js/**/*.js','__bundle.js','sw.js'],languageOptions:{ecmaVersion:2023,sourceType:'script',globals:{...globals.browser,supabase:'readonly',VAPID_PUBLIC:'readonly'}},
+  files:['js/**/*.js','__bundle.js','sw.js'],languageOptions:{ecmaVersion:2023,sourceType:'script',globals:{...globals.browser,supabase:'readonly',VAPID_PUBLIC:'readonly',GIPHY_KEY:'readonly'}},
   linterOptions:{reportUnusedDisableDirectives:false},
   rules:{'no-undef':'error','no-redeclare':['error',{builtinGlobals:false}],'no-dupe-keys':'error','no-dupe-args':'error','no-unreachable':'error','no-const-assign':'error','no-func-assign':'error',
    'no-self-assign':'error','use-isnan':'error','valid-typeof':'error','no-unsafe-negation':'error','no-dupe-else-if':'error','no-duplicate-case':'error','no-import-assign':'error','no-invalid-regexp':'error'}}]});

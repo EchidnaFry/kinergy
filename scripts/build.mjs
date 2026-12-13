@@ -37,7 +37,7 @@ for(const f of [...fs.readdirSync(path.join(root,'js')).map(x=>'js/'+x),'sw.js']
 // --- konfigurácia
 const cfgSrc=exists('js/config.js')?fs.readFileSync(path.join(root,'js/config.js'),'utf8'):'';
 const pick=(k,re)=>env[k]??cfgSrc.match(re)?.[1];
-const url=pick('SUPABASE_URL',/SUPABASE_URL\s*=\s*'([^']*)'/),key=pick('SUPABASE_ANON_KEY',/SUPABASE_KEY\s*=\s*'([^']*)'/),vapid=pick('VAPID_PUBLIC',/VAPID_PUBLIC\s*=\s*'([^']*)'/);
+const url=pick('SUPABASE_URL',/SUPABASE_URL\s*=\s*'([^']*)'/),key=pick('SUPABASE_ANON_KEY',/SUPABASE_KEY\s*=\s*'([^']*)'/),vapid=pick('VAPID_PUBLIC',/VAPID_PUBLIC\s*=\s*'([^']*)'/),giphy=pick('GIPHY_KEY',/GIPHY_KEY\s*=\s*'([^']*)'/);
 const placeholder=!url||/TVOJ/.test(url)||!key||/TVOJ/.test(key);
 if(placeholder)(allowPlaceholder?warn:bad)('Chýba konfigurácia Supabase: nastav SUPABASE_URL a SUPABASE_ANON_KEY (premenné prostredia, .env alebo js/config.js).');
 else{
@@ -48,6 +48,7 @@ else{
 if(!vapid)(allowPlaceholder?warn:bad)('Chýba VAPID_PUBLIC: push notifikácie by v nasadenej appke NEFUNGOVALI. Nastav premennú VAPID_PUBLIC v hostingu (Netlify/Vercel > Environment variables) alebo ju pridaj do js/config.js.');
 if(vapid&&!/^[A-Za-z0-9_-]{80,100}$/.test(vapid))bad('VAPID_PUBLIC nevyzerá ako verejný VAPID kľúč (base64url, ~87 znakov).');
 
+if(giphy&&!/^[A-Za-z0-9]{20,64}$/.test(giphy))bad('GIPHY_KEY nevyzerá ako API kľúč z developers.giphy.com.');
 const done=()=>{for(const w of warns)console.warn('VAROVANIE:',w);if(errors.length){for(const e of errors)console.error('CHYBA:',e);console.error(`\nBuild zlyhal (${errors.length} chýb).`);process.exit(1)}};
 if(checkOnly){done();console.log(`Kontrola OK: ${refs.length} odkazov, ${swList.length} súborov v cache, ${fs.readdirSync(path.join(root,'js')).length} JS súborov.`+(warns.length?` Varovaní: ${warns.length}.`:''));process.exit(0)}
 done();
@@ -56,7 +57,7 @@ done();
 fs.rmSync(dist,{recursive:true,force:true});fs.mkdirSync(dist,{recursive:true});
 for(const p of SHIP)if(exists(p))fs.cpSync(path.join(root,p),path.join(dist,p),{recursive:true});
 if(!placeholder){
-  fs.writeFileSync(path.join(dist,'js/config.js'),`// Vygenerované buildom. Obsahuje iba verejné hodnoty.\nconst SUPABASE_URL=${JSON.stringify(url)};\nconst SUPABASE_KEY=${JSON.stringify(key)};\n${vapid?`const VAPID_PUBLIC=${JSON.stringify(vapid)};\n`:''}`);
+  fs.writeFileSync(path.join(dist,'js/config.js'),`// Vygenerované buildom. Obsahuje iba verejné hodnoty.\nconst SUPABASE_URL=${JSON.stringify(url)};\nconst SUPABASE_KEY=${JSON.stringify(key)};\n${vapid?`const VAPID_PUBLIC=${JSON.stringify(vapid)};\n`:''}${giphy?`const GIPHY_KEY=${JSON.stringify(giphy)};\n`:''}`);
 }
 // cache service workera sa mení s obsahom, takže po nasadení sa stará verzia zahodí
 const h=crypto.createHash('sha256');
