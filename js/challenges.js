@@ -6,7 +6,8 @@ async function challengesHtml(mode){
  if(mode==='family')return familyHtml();
  if(mode==='weekly')return weeklyHtml();
  if(mode==='daily')return dailyHtml();
- return `<h1>Challenges</h1><a class="card hero mountain" href="#ch/daily"><h2>Moja 30-dňová výzva</h2><p>Každý deň malý krok. Vždy je pripravená nová.</p></a><a class="card hero family" href="#ch/family"><h2>Family Challenge</h2><p>Spoločný cieľ celej rodiny.</p></a><a class="card hero runner" href="#ch/weekly"><h2>Weekly Challenge</h2><p>Týždenný súboj o body, od pondelka do nedele.</p></a>`;
+ if(mode==='journey')return journeyHtml();
+ return `<h1>Challenges</h1><a class="card hero mountain" href="#ch/daily"><h2>Moja 30-dňová výzva</h2><p>Každý deň malý krok. Vždy je pripravená nová.</p></a><a class="card hero family" href="#ch/family"><h2>Family Challenge</h2><p>Spoločný cieľ celej rodiny.</p></a><a class="card hero runner" href="#ch/weekly"><h2>Weekly Challenge</h2><p>Týždenný súboj o body, od pondelka do nedele.</p></a><a class="card hero journey" href="#ch/journey"><h2>Rodinná cesta</h2><p>Kilometre všetkých na jednej mape. Míľniky odomykajú spoločné odmeny.</p></a>`;
 }
 async function familyHtml(){
  await sb.rpc('auto_challenge');
@@ -59,9 +60,44 @@ async function dailyHtml(){
  if(!c.level)return `<h1>30-dňová výzva</h1><div class="card"><h2>${esc(t.title)}</h2><p class="mute">Vyber si úroveň. Ak niečo bolí, prestaň.</p>
   ${['Ľahká','Stredná','Ťažká'].map((l,i)=>`<button onclick="dailyStart(${i+1})" style="margin-top:8px">${l}: od ${Math.round(t.base*[0.6,1,1.5][i])} ${t.unit}</button>`).join('')}</div>${swap}`;
  return `<h1>30-dňová výzva</h1><div class="card"><h2>${esc(t.title)}</h2><p>Deň ${day} z 30: <b>${rest?'oddych':amount(day)+' '+t.unit}</b></p>
-  ${doneToday?'<p class="mute">Dnes splnené Ďalší deň sa odomkne zajtra.</p>':`<button onclick="dailyTick(this)">${rest?'Oddýchnuté':'Splnené'}</button>`}</div>
+  ${doneToday?'<p class="mute">Dnes splnené. Ďalší deň sa odomkne zajtra.</p>':`<button onclick="dailyTick(this,${day>=30})">${rest?'Oddýchnuté':'Splnené'}</button>`}<p class="mute">Za každý splnený deň +5 b., za dokončenie všetkých 30 dní ešte +50 b. navyše.</p></div>
   <div class="cal">${[...Array(30)].map((_,i)=>`<a class="l${i<c.done?3:0}" title="${(i+1)%7?amount(i+1)+' '+t.unit:'oddych'}">${i+1}</a>`).join('')}</div>${swap}`;
 }
 async function dailyStart(lvl){ok(await sb.rpc('daily_start',{lvl}));render()}
-async function dailyTick(btn){btn.disabled=true;const r=await sb.rpc('daily_tick');btn.disabled=false;ok(r);say('Super, deň splnený!');render()}
+async function dailyTick(btn,last){btn.disabled=true;const r=await sb.rpc('daily_tick');btn.disabled=false;ok(r);say(`Super, deň splnený! +${last?55:5} b.`);render()}
 async function dailySwap(){if(!confirm('Zmeniť výzvu? Ak si ju už začal, stratíš 20 bodov.'))return;ok(await sb.rpc('daily_swap'));render()}
+
+// Rodinná cesta: kilometre všetkých členov na jednej trase, míľniky odomykajú spoločné odmeny.
+const ROUTE=[[20,200],[120,200],[120,160],[40,160],[40,120],[200,120],[200,80],[90,80],[90,40],[300,40]];
+function routeAt(frac){
+ const seg=ROUTE.slice(1).map((p,i)=>Math.hypot(p[0]-ROUTE[i][0],p[1]-ROUTE[i][1])),len=seg.reduce((a,b)=>a+b,0);
+ let left=Math.min(1,Math.max(0,frac))*len;const pts=[ROUTE[0]];
+ for(let i=0;i<seg.length;i++){
+  const [a,b]=[ROUTE[i],ROUTE[i+1]];
+  if(left>=seg[i]){pts.push(b);left-=seg[i];continue}
+  const f=seg[i]?left/seg[i]:0;pts.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]);break;
+ }
+ return pts;
+}
+const routePoint=frac=>routeAt(frac).at(-1);
+const pathOf=pts=>'M'+pts.map(p=>p.map(n=>Math.round(n*10)/10).join(' ')).join('L');
+function journeyMap(stops,km){
+ const max=Math.max(1,...stops.map(x=>x.km)),here=routePoint(km/max);
+ return `<svg class="jmap" viewBox="0 0 320 230" role="img" aria-label="Mapa cesty: ${num(km)} km z ${num(max)}">
+  <path class="jroad" d="${pathOf(ROUTE)}"/><path class="jdone" d="${pathOf(routeAt(km/max))}"/>
+  ${stops.map((x,i)=>{const [px,py]=routePoint(x.km/max),got=km>=x.km;return `<g class="jstop ${got?'got':''}"><circle cx="${px}" cy="${py}" r="9"/><text x="${px}" y="${py+3.5}">${i?i:'S'}</text><title>${esc(x.name)}, ${num(x.km)} km</title></g>`}).join('')}
+  <circle class="jhere" cx="${here[0]}" cy="${here[1]}" r="5"/></svg>`;
+}
+async function journeyHtml(){
+ const [j]=ok(await sb.from('journey').select()),stops=[...ok(await sb.from('journey_stops').select())].sort((a,b)=>a.km-b.km);
+ if(!j||!stops.length)return '<h1>Rodinná cesta</h1>'+empty('Cesta sa ešte pripravuje.');
+ const km=Number(ok(await sb.rpc('journey_km')))||0,by=ok(await sb.rpc('journey_members'))||[];
+ const max=stops.at(-1).km,next=stops.find(x=>x.km>km),got=stops.filter(x=>x.km<=km&&x.km>0);
+ return `<h1>${esc(j.title)}</h1><div class="card"><b>${num(km)} km z ${num(max)}</b>${bar(km,max)}
+  <p class="mute">${next?`Ďalšia zastávka: ${esc(next.name)}, ešte ${num(Math.ceil((next.km-km)*10)/10)} km.${next.reward?' Odmena: '+esc(next.reward)+'.':''}`:'Cieľ je dosiahnutý, rodina to dala!'}</p>${journeyMap(stops,km)}</div>
+  <h2>Zastávky a odmeny</h2>${stops.map((x,i)=>`<div class="card stop ${km>=x.km?'got':''}"><div class="row"><b>${i?i:'Štart'}</b><span>${esc(x.name)}</span><span class="end mute">${num(x.km)} km</span></div>${x.reward?`<p>${km>=x.km&&x.km>0?'Odomknuté: ':'Odmena: '}${esc(x.reward)}</p>`:''}</div>`).join('')}
+  <h2>Kto koľko prispel</h2>${[...by].sort((a,b)=>Number(b.km)-Number(a.km)).map((r,i)=>`<div class="rank"><b>${i+1}.</b>${person(r.user_id)}<span class="end">${num(r.km)} km${km?', '+Math.round(Number(r.km)/km*100)+' %':''}</span>${Number(r.km)&&km?`<i style="max-width:${Number(r.km)/km*100}%"></i>`:''}</div>`).join('')||'<p class="mute">Zatiaľ nikto neprispel.</p>'}
+  <p class="mute">Počítajú sa kilometre všetkých od ${dayText(j.started)}. Pri chôdzi bez zadaných km sa kroky prepočítavajú (1 km = 1 300 krokov). Vzdialenosti medzi mestami sú približné. ${got.length?`Odomknuté zastávky: ${got.length}.`:''}</p>
+  ${me.role==='admin'?`<details><summary>Upraviť odmeny (správca)</summary>${stops.filter(x=>x.km>0).map(x=>`<label class="mute">${esc(x.name)}, ${num(x.km)} km<input value="${esc(x.reward)}" maxlength="120" onchange="journeyReward(${x.id},this)"></label>`).join('')}</details>`:''}`;
+}
+async function journeyReward(id,el){ok(await sb.from('journey_stops').update({reward:el.value.trim()}).eq('id',id));say('Odmena uložená.')}

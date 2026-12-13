@@ -31,7 +31,9 @@ function data(kind){
     messages:pop?[{id:1,author:OT,body:evil?XSS:'Ahoj rodina',photo:null,reply_to:null,share_type:null,share_id:null,created_at:new Date().toISOString(),deleted_at:null,reactions:[{user_id:ME,emoji:'💪'}]},
       {id:2,author:ME,body:'',photo:null,reply_to:null,share_type:'post',share_id:'1',created_at:new Date().toISOString(),deleted_at:null,reactions:[]},
       ...(evil?[{id:3,author:OT,body:'',photo:null,reply_to:null,share_type:'week',share_id:EVIL,created_at:new Date().toISOString(),deleted_at:null,reactions:[]}]:[])]:[],
-    reactions:[],participants:[]}};
+    reactions:[],participants:[],
+    journey:pop?[{id:1,title:evil?XSS:'Cesta do Ríma',started:iso(-3)}]:[],
+    journey_stops:pop?[{id:1,km:0,name:'Bratislava',reward:''},{id:2,km:65,name:evil?XSS:'Viedeň',reward:evil?XSS:'Zmrzlina'},{id:3,km:360,name:'Salzburg',reward:'Film'}]:[]}};
   return D;
 }
 
@@ -48,7 +50,7 @@ function mockSb(D,log,opts={}){
       if(k==='single')return ()=>({then:(a,b)=>Promise.resolve({data:(D.tables[table]||[])[0]??null,error:null}).then(a,b)});
       return (...a)=>{if(['insert','update','delete','upsert'].includes(k)){q.op=k;q.args=a[0]}if(k==='select'&&a[1]?.head)q.head=true;return api}}});
     return api};
-  const rpcs={leaderboard:()=>D.leaderboard,daily_stats:()=>D.daily_stats,challenge_rows:()=>D.challenge_rows,unread_count:()=>D.unread};
+  const rpcs={leaderboard:()=>D.leaderboard,daily_stats:()=>D.daily_stats,challenge_rows:()=>D.challenge_rows,unread_count:()=>D.unread,journey_km:()=>D.tables.journey.length?70.4:0,journey_members:()=>D.tables.journey.length?[{user_id:ME,km:50.4},{user_id:OT,km:20}]:[]};
   const chan={on(){return chan},subscribe(cb){cb&&cb('SUBSCRIBED');return chan}};
   return {from:builder,
    rpc:(n,a)=>{log.push({rpc:n,args:a});return Promise.resolve({data:n in rpcs?rpcs[n]():null,error:opts.rpcError?.(n)||null})},
@@ -74,7 +76,7 @@ async function boot(kind,opts={}){
    async go(hash){w.location.hash=hash;await ev('render()');await sleep(15)}};
 }
 
-const ROUTES=[['home',''],['overview','Rodina tento týždeň'],['feed',''],['board','Leaderboard'],['ch','Challenges'],['ch/family','Family Challenge'],['ch/weekly','Weekly Challenge'],['create','Nový príspevok'],['create/activity','Nová aktivita'],['create/timer','Časovač'],
+const ROUTES=[['home',''],['overview','Rodina tento týždeň'],['feed',''],['board','Leaderboard'],['ch','Challenges'],['ch/family','Family Challenge'],['ch/weekly','Weekly Challenge'],['ch/journey',''],['ch/daily',''],['create','Nový príspevok'],['create/activity','Nová aktivita'],['create/timer','Časovač'],
  ['chat','Rodinný chat'],['chat/f','Rodinný chat'],['notif','Upozornenia'],['settings','Nastavenia'],['me','Nastavenia'],['u/'+OT,'Ben'],['stats','Štatistiky'],['stats/'+OT,'Štatistiky'],['cal','Kalendár'],['cal/'+OT+'/'+iso().slice(0,7)+'/'+iso(),'Kalendár'],['post/1','']];
 
 for(const kind of ['empty','full','evil']){
@@ -96,6 +98,7 @@ for(const kind of ['empty','full','evil']){
   if(kind==='empty'){
     await s.go('feed');t('[empty] feed ukáže prázdny stav s odkazom na aktivitu',/Zatiaľ tu nič nie je/.test(s.app().innerHTML)&&!!s.app().querySelector('a[href="#create"]'));
     await s.go('notif');t('[empty] upozornenia: prázdny stav',/Zatiaľ žiadne upozornenia/.test(s.app().innerHTML));
+    await s.go('ch/journey');t('[empty] rodinná cesta: zrozumiteľný stav bez dát',/Cesta sa ešte pripravuje/.test(s.app().innerHTML));
     await s.go('ch/family');t('[empty] výzvy: prázdny stav',/Zatiaľ žiadna výzva/.test(s.app().innerHTML));
     await s.go('overview');t('[empty] dashboard: prázdny stav',/Zatiaľ žiadna aktivita/.test(s.app().innerHTML));
     await s.go('chat/f');t('[empty] chat: prázdny stav',/Zatiaľ žiadne správy/.test(s.app().innerHTML));
@@ -129,6 +132,34 @@ for(const kind of ['empty','full','evil']){
     s.w.localStorage.setItem('kinergy_timer',JSON.stringify({type:'<img src=x onerror=alert(1)>',start:Date.now()}));await s.go('create/timer');
     t('Časovač: podvrhnutý typ v úložisku sa ignoruje',!s.app().querySelector('#tclock')&&!/onerror/.test(s.app().innerHTML.replace(/&lt;/g,'')));
     s.w.localStorage.removeItem('kinergy_timer');s.w.localStorage.removeItem('kinergy_draft');
+    // rýchly štart a pauza
+    await s.go('home');t('Rýchly štart: štvrté tlačidlo v hornej lište',!!s.app().querySelector('.top .qs-btn')&&s.app().querySelectorAll('.top > a, .top > button').length===4);
+    t('Rýchly štart: ponuka obsahuje všetky typy aktivít',s.app().querySelectorAll('#qs button').length===6);
+    await s.ev("timerStart('Cycling')");
+    t('Rýchly štart: jedno ťuknutie spustí časovač zvoleného typu',JSON.parse(s.w.localStorage.getItem('kinergy_timer')||'null')?.type==='Cycling'&&s.w.location.hash==='#home'||s.w.location.hash==='');
+    await s.go('home');t('Rýchly štart: počas behu je v ponuke pauza a Stop, nad navigáciou pruh s pauzou',!!s.app().querySelector('#qs button.pause')&&!!s.app().querySelector('#qs button.stop')&&!!s.app().querySelector('.tbar button'));
+    await s.ev("timerToggle()");let ps=JSON.parse(s.w.localStorage.getItem('kinergy_timer'));
+    t('Pauza: uloží okamih pozastavenia',ps.pausedAt>0&&ps.paused===0,JSON.stringify(ps));
+    s.w.localStorage.setItem('kinergy_timer',JSON.stringify({type:'Walking',start:Date.now()-50*60e3,paused:0,pausedAt:Date.now()-20*60e3}));await s.go('create/timer');
+    t('Pauza: počas pauzy čas stojí (50 min − 30 min = 30 min)',/00:30:0\d/.test(s.w.document.getElementById('tclock')?.textContent||''),s.w.document.getElementById('tclock')?.textContent);
+    await s.ev("timerToggle()");ps=JSON.parse(s.w.localStorage.getItem('kinergy_timer'));
+    t('Pokračovanie: pauza sa pripočíta (~20 min) a pausedAt zmizne',!ps.pausedAt&&Math.abs(ps.paused-20*60e3)<5000,JSON.stringify(ps));
+    await s.ev("timerStop()");await s.go('create/activity');
+    t('Stop po pauze: minúty bez pauzy (30 min, 3000 krokov)',s.app().querySelector('[name=minutes]').value==='30'&&s.app().querySelector('[name=steps]').value==='3000',s.app().querySelector('[name=minutes]').value);
+    s.w.localStorage.setItem('kinergy_timer',JSON.stringify({type:'Gym',start:Date.now()-10*60e3,paused:'x',pausedAt:'y'}));await s.go('create/timer');
+    t('Pauza: poškodené hodnoty v úložisku sa ignorujú',/00:(09|10):\d\d/.test(s.w.document.getElementById('tclock')?.textContent||''));
+    s.w.localStorage.removeItem('kinergy_timer');s.w.localStorage.removeItem('kinergy_draft');
+    // rodinná cesta a body za 30-dňovú výzvu
+    await s.go('ch/journey');t('Rodinná cesta: mapa, zastávky a odmeny sa zobrazia',!!s.app().querySelector('svg.jmap')&&/Zmrzlina/.test(s.app().innerHTML)&&/70,4 km z 360/.test(s.app().innerHTML.replace(/&nbsp;|\u00a0/g,' ')),s.app().innerHTML.slice(0,300));
+    s.log.length=0;await s.ev("journeyReward(2,Object.assign(document.createElement('input'),{value:'Pizza'}))");
+    t('Rodinná cesta: správca upraví odmenu (update len reward)',s.log.some(l=>l.table==='journey_stops'&&l.op==='update'&&l.args.reward==='Pizza'&&Object.keys(l.args).length===1),JSON.stringify(s.log));
+    await s.go('overview');t('Prehľad: karta rodinnej cesty',/href="#ch\/journey"/.test(s.app().innerHTML));
+    // správa súťaže (správca v Nastaveniach)
+    await s.go('settings');t('Admin: sekcia Správa súťaže a zoznam členov s Odstrániť',/Správa súťaže/.test(s.app().innerHTML)&&s.app().querySelectorAll('button[onclick^="adminRemove"]').length===1);
+    s.log.length=0;await s.ev("adminPause(true)");t('Admin: pozastavenie volá rpc admin_set_paused(true)',s.log.some(l=>l.rpc==='admin_set_paused'&&l.args.p===true));
+    s.log.length=0;await s.ev("adminRemove('"+OT+"')");t('Admin: odstránenie člena volá rpc admin_remove_member',s.log.some(l=>l.rpc==='admin_remove_member'&&l.args.u===OT));
+    s.log.length=0;await s.ev("adminReset()");t('Admin: vynulovanie volá rpc admin_reset_points',s.log.some(l=>l.rpc==='admin_reset_points'));
+    await s.go('settings');s.w.document.getElementById('cstart').value=iso(-2);s.log.length=0;await s.ev("adminStart()");t('Admin: začiatok počítania volá rpc admin_set_start',s.log.some(l=>l.rpc==='admin_set_start'&&l.args.d===iso(-2)));
     // chyba servera pri aktivite sa zobrazí zrozumiteľne
     const e1=await boot('full',{writeError:q=>q.table==='activities'?{code:'23514',message:'x'}:null});await e1.go('create/activity');e1.app().querySelector('[name=minutes]').value='30';
     await e1.ev("saveActivity({preventDefault(){},target:document.querySelector('form.act')},0)");t('Chyba 23514 pri aktivite: zrozumiteľná hláška (toast chyby)',/Skontroluj hodnoty/.test(e1.w.document.getElementById('msg').textContent)&&e1.w.document.getElementById('msg').className==='err');

@@ -9,7 +9,7 @@ Jedna inštalácia = jedna rodina. Žiadny build krok nie je nutný na vývoj; `
 2. Otvor `supabase/schema.sql` a **prepíš `ZMEN-MA-na-tajny-kod`** na vlastný tajný text (aspoň 12 znakov). Je to kód, ktorým sa zaregistruje prvý správca.
    (Ak ho zabudneš zmeniť, `008_fixes.sql` ho zmaže a nebudeš sa vedieť zaregistrovať. To je zámer, bezpečnejšie než verejný kód.)
 3. V **SQL Editore** spusti postupne, každý súbor **presne raz**, v tomto poradí:
-   `schema.sql`, potom všetky súbory `002_…` až `021_…` podľa čísla (aktuálne končia súborom `021_scoring.sql`).
+   `schema.sql`, potom všetky súbory `002_…` až `022_…` podľa čísla (aktuálne končia súborom `022_journey_daily.sql`).
 4. Authentication > Providers > Email: nechaj zapnuté **Confirm email**.
 5. Authentication > URL Configuration: **Site URL** = adresa appky (lokálne `http://localhost:8000`, po nasadení tvoja doména). Pridaj ju aj do **Redirect URLs**.
 6. Authentication > SMTP: nastav vlastný SMTP. Vstavané posielanie e-mailov v Supabase je len na skúšanie a cudzím adresám nepošle, takže pozvaní členovia by nedostali potvrdzovací e-mail.

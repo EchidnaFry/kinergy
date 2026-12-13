@@ -177,3 +177,31 @@ a.card.hero.family h2,a.card.hero.family p,a.card.hero.runner h2,a.card.hero.run
 button.timer-go,button.timer-stop{width:100%;min-height:64px;font-size:1.2rem;margin:14px 0}button.timer-stop{background:#f2552d;color:#fff}
 .tbar{position:fixed;left:10px;right:10px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:6;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:14px;background:#0b1a13;border:1px solid var(--go);box-shadow:0 0 16px #2df29a55;color:#fff;text-decoration:none}
 .tbar b{font-variant-numeric:tabular-nums;color:var(--go)}
+
+/* 022: rýchly štart časovača v hornej lište, pauza */
+.top .qs-btn{width:auto;min-width:44px;height:100%;margin:0;padding:0;background:none;color:#fff;border-radius:20px;display:flex;align-items:center;justify-content:center;position:relative}
+.top .qs-btn .i{width:22px;height:22px}
+.top .qs-btn.run{color:var(--go)}.top .qs-btn.run::after,.top .qs-btn.hold::after{content:"";position:absolute;top:6px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--go);animation:blink 1.4s ease-in-out infinite}
+.top .qs-btn.hold{color:#f5c542}.top .qs-btn.hold::after{background:#f5c542;animation:none}
+@keyframes blink{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.top .qs-btn.run::after{animation:none}}
+.qs{position:absolute;top:calc(100% + 8px);right:0;z-index:7;width:230px;background:#12201a;border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 10px 30px #000c}
+.qs[hidden]{display:none}
+.qs p{margin:0 0 4px}.qs button{margin:4px 0 0;padding:10px 12px;text-align:left;font-weight:700}
+.qs button:not(.pause):not(.stop){background:var(--card);color:#fff;border:1px solid var(--line)}
+.qs button.pause{background:#f5c542;color:#1b1500}.qs button.stop{background:#f2552d;color:#fff}
+.qs a{display:block;margin-top:10px;text-align:center}.qclock{display:block;font-size:1.8rem;font-variant-numeric:tabular-nums;color:var(--go)}
+button.timer-pause{width:100%;min-height:56px;font-size:1.1rem;margin:14px 0 0;background:#f5c542;color:#1b1500}button.timer-pause.resume{background:var(--go);color:#062015}
+.clock.paused{opacity:.55;text-shadow:none}
+.tbar{gap:10px}.tbar a{flex:1;display:flex;justify-content:space-between;align-items:center;color:#fff;text-decoration:none}.tbar.paused{border-color:#f5c542;box-shadow:0 0 16px #f5c54255}.tbar.paused b{color:#f5c542}
+.tbar button.sm{min-height:36px;flex:none}
+
+/* 022: rodinná cesta */
+a.card.hero.journey{background:linear-gradient(90deg,#06100cf2 40%,#06100c66),linear-gradient(135deg,#0f3b2a,#1b2a4a)}
+.jmap{width:100%;display:block;margin-top:10px}.jroad,.jdone{fill:none;stroke-linecap:round;stroke-linejoin:round}.jroad{stroke:var(--line);stroke-width:8}.jdone{stroke:var(--go);stroke-width:8}
+.jstop circle{fill:var(--card);stroke:var(--line);stroke-width:2}.jstop.got circle{fill:var(--go);stroke:#062015}.jstop text{font-size:9px;font-weight:800;text-anchor:middle;fill:var(--mute)}.jstop.got text{fill:#062015}
+.jhere{fill:#fff;stroke:var(--go);stroke-width:3;filter:drop-shadow(0 0 4px #2df29a)}
+.card.stop{padding:12px 16px;margin-bottom:8px}.card.stop.got{border-color:var(--go)}.card.stop p{margin:4px 0 0}
+
+/* 023: správa súťaže */
+button.danger{background:#f2552d;color:#fff}.card.paused-note{border-color:#f5c542}

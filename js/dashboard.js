@@ -15,15 +15,17 @@ const homeTabs=on=>`<div class="tabs">${[['home','Feed'],['overview','Prehľad']
 
 async function dashboardHtml(){
  await upkeep();
- const [all,board,ch,rows,posts,got]=await Promise.all([daily(),sb.rpc('leaderboard',{period:'week'}).then(ok),
+ const [all,board,ch,rows,posts,got,jstops,jkm]=await Promise.all([daily(),sb.rpc('leaderboard',{period:'week'}).then(ok),
   sb.from('challenges').select('*,participants(*)').gte('ends',bday()).lte('starts',bday()).order('ends').then(ok),sb.rpc('challenge_rows').then(ok),
   sb.from('posts').select('*,activities(*)').order('created_at',{ascending:false}).limit(6).then(ok),
-  sb.from('user_badges').select('*,badges(name)').order('earned_day',{ascending:false}).limit(4).then(ok)]);
+  sb.from('user_badges').select('*,badges(name)').order('earned_day',{ascending:false}).limit(4).then(ok),
+  sb.from('journey_stops').select().then(ok),sb.rpc('journey_km').then(ok)]);
  await sign(posts.map(p=>p.photo));
  const week=all.filter(r=>r.d>=monday(bday()));
  const active=members.map(m=>[m,week.filter(r=>r.a===m.id)]).sort((a,b)=>total(b[1],'m')-total(a[1],'m'))[0];
  const photos=posts.filter(p=>p.photo);
- return `${logo}${homeTabs('overview')}<h2>Rodina tento týždeň</h2><div class="card">${kpis(week)}${total(active[1],'m')?`<p class="mute">Najaktívnejší: ${esc(active[0].name)}, ${num(total(active[1],'m'))} min</p>`:''}</div>
+ return `${logo}${homeTabs('overview')}${await compBanner()}<h2>Rodina tento týždeň</h2><div class="card">${kpis(week)}${total(active[1],'m')?`<p class="mute">Najaktívnejší: ${esc(active[0].name)}, ${num(total(active[1],'m'))} min</p>`:''}</div>
+ ${journeyCard(jstops,jkm)}
  <h2>Poradie</h2><div class="card">${board.map((r,i)=>`<div class="row">${person(r.user_id)}<span class="end">${r.points} b.</span></div>`).join('')}<p><a href="#board">Celý rebríček</a> · <a href="#ch/weekly">Weekly Challenge</a></p></div>
  <h2>Aktívne výzvy</h2>${ch.map(c=>{const v=total(rows.filter(r=>r.challenge_id===c.id),'amount');return `<a class="card" href="#ch/family"><b>${esc(c.title)}</b>${bar(v,c.goal)}<p class="mute">${num(v)} / ${num(c.goal)} ${UNITS[c.unit]}, zapojených: ${c.participants.filter(p=>!p.left_on).length}</p></a>`}).join('')||'<p class="mute">Žiadna bežiaca rodinná výzva. <a href="#ch/family">Vytvoriť</a></p>'}
  <h2>Vývoj rodiny</h2>${lastDays(all,7,'m','Minúty za 7 dní')}${lastWeeks(all,'m','Minúty po týždňoch')}
@@ -31,6 +33,11 @@ async function dashboardHtml(){
  ${posts.map(p=>`<p><a href="#post/${p.id}">${esc(who(p.author).name)}: ${p.activities?TYPES[p.activities.type]+', '+p.activities.minutes+' min':esc(p.caption||p.category)}</a></p>`).join('')}
  ${got.map(g=>`<p><img class="mini" src="img/medal1.webp" alt=""> ${esc(who(g.user_id).name)}: ${esc(g.badges.name)} <span class="mute">${dayText(g.earned_day)}</span></p>`).join('')}
  <p><a href="#stats">Moje štatistiky</a> · <a href="#cal">Môj kalendár</a></p>`;
+}
+function journeyCard(stops,kmRaw){
+ const st=[...(stops||[])].sort((a,b)=>a.km-b.km),km=Number(kmRaw)||0,max=st.at(-1)?.km;
+ if(!max)return '';const next=st.find(x=>x.km>km);
+ return `<a class="card" href="#ch/journey"><b>Rodinná cesta</b>${bar(km,max)}<p class="mute">${num(km)} km z ${num(max)}. ${next?`Ďalej: ${esc(next.name)}, ešte ${num(Math.ceil((next.km-km)*10)/10)} km.`:'Cieľ dosiahnutý!'}</p></a>`;
 }
 let span='week';
 async function statsHtmlPage(uid=me.id){

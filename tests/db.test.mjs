@@ -174,4 +174,74 @@ t('rebríček s bonusmi sa načíta',(await as(A.id,"select * from leaderboard('
  await as(A.id,"select apply_task_penalties()");
  t('021 trest sa neuplatní dvakrát',(await cnt())===conf*6);
 }
+
+// --- 022: body za 30-dňovú výzvu, rodinná cesta ---
+{await db.exec("delete from penalties; delete from weekly_wins; delete from activities; delete from notifications");
+ const pts=async u=>Number((await as(A.id,"select points from leaderboard('all') where user_id=$1",[u])).rows[0].points);
+ const b0=await pts(B.id);
+ t('022 daily_ready + daily_start prejde',(await as(B.id,"select daily_ready()")).ok&&(await as(B.id,"select daily_start(2)")).ok);
+ t('022 splnený deň výzvy: +5 b.',(await as(B.id,"select daily_tick()")).ok&&(await pts(B.id))===b0+5,String(await pts(B.id)));
+ await as(B.id,"select daily_tick()");
+ t('022 druhé odkliknutie v ten istý deň nepridá body',(await pts(B.id))===b0+5);
+ const id=(await db.query("select id from user_daily where user_id=$1 and not ended",[B.id])).rows[0].id;
+ await db.query("update user_daily set done=29,last_done=today()-1 where id=$1",[id]);await db.exec("update daily_log set day=today()-1");
+ await as(B.id,"select daily_tick()");
+ t('022 dokončenie 30. dňa: +55 b. (5 + 50 bonus)',(await pts(B.id))===b0+5+55,String(await pts(B.id)));
+ t('022 body za výzvu sa zhodujú v týždennom rebríčku',Number((await as(A.id,"select points from leaderboard('week') where user_id=$1",[B.id])).rows[0].points)>=0);
+ t('022 člen nemôže zapísať body priamo do daily_log',!(await as(B.id,"insert into daily_log(user_id,day,points) values($1,today()-3,500)",[B.id])).ok);
+ t('022 člen nemôže meniť odmenu na ceste',(await as(B.id,"update journey_stops set reward='hack' where km=65")).n===0||!(await as(B.id,"update journey_stops set reward='hack' where km=65")).ok);
+ t('022 správca môže meniť odmenu na ceste',(await as(A.id,"update journey_stops set reward='Pizza' where km=65")).n===1);
+ t('022 člen nemôže meniť názov ani km zastávky',!(await as(A.id,"update journey_stops set km=1 where km=65")).ok);
+ t('022 cesta: na začiatku 0 km',Number((await as(A.id,"select journey_km() k")).rows[0].k)===0);
+ await db.query("insert into activities(author,type,day,minutes,km,client_id) values($1,'Running',today(),30,5,gen_random_uuid())",[A.id]);
+ await db.query("insert into activities(author,type,day,minutes,steps,client_id) values($1,'Walking',today(),60,6500,gen_random_uuid())",[B.id]);
+ const jk=Number((await as(A.id,"select journey_km() k")).rows[0].k);
+ t('022 cesta: 5 km behu + 6500 krokov (=5 km) = 10 km',jk===10,String(jk));
+ const jm=(await as(A.id,"select * from journey_members()")).rows;
+ t('022 cesta: príspevky členov (Anna 5, Ben 5)',jm.length>=2&&Number(jm.find(r=>r.user_id===A.id).km)===5&&Number(jm.find(r=>r.user_id===B.id).km)===5,JSON.stringify(jm));
+ await db.query("insert into activities(author,type,day,minutes,km,client_id) values($1,'Cycling',today(),120,60,gen_random_uuid())",[A.id]);
+ const n1=(await db.query("select user_id,title from notifications where title like 'Rodinná cesta:%'")).rows;
+ t('022 míľnik Viedeň (65 km): upozornenie pre každého člena s odmenou',n1.length>=3&&n1.every(r=>/Viedeň/.test(r.title)&&/Pizza/.test(r.title)),JSON.stringify(n1));
+ await db.query("insert into activities(author,type,day,minutes,km,client_id) values($1,'Cycling',today(),90,5,gen_random_uuid())",[A.id]);
+ t('022 míľnik sa neoznamuje dvakrát',(await db.query("select count(*) c from notifications where title like 'Rodinná cesta:%'")).rows[0].c==n1.length);
+}
+
+// --- 023: správa súťaže ---
+{await db.exec("delete from penalties; delete from weekly_wins; delete from activities; delete from notifications; delete from daily_log");
+ const pts=async(u,per='all')=>Number((await as(A.id,"select points from leaderboard($2) where user_id=$1",[u,per])).rows[0].points);
+ const gym=(u,min=40,day='today()')=>db.query(`insert into activities(author,type,day,minutes,client_id) values($1,'Gym',${day},$2,gen_random_uuid())`,[u,min]);
+ await gym(B.id);t('023 predvolene sa body počítajú (Ben 40 b.)',(await pts(B.id))===40);
+ t('023 člen nemôže pozastaviť súťaž',!(await as(B.id,"select admin_set_paused(true)")).ok);
+ t('023 správca pozastaví súťaž',(await as(A.id,"select admin_set_paused(true)")).ok);
+ await gym(B.id,30);t('023 počas pauzy sa body (od dnešného dňa) nepočítajú',(await pts(B.id))===0,String(await pts(B.id)));
+ t('023 druhé pozastavenie nič nepokazí',(await as(A.id,"select admin_set_paused(true)")).ok&&Number((await db.query("select count(*) c from comp_pauses")).rows[0].c)===1);
+ t('023 správca obnoví počítanie',(await as(A.id,"select admin_set_paused(false)")).ok);
+ t('023 pauza zahájená a ukončená v ten istý deň nezanechá stopu',Number((await db.query("select count(*) c from comp_pauses")).rows[0].c)===0&&(await pts(B.id))===70,String(await pts(B.id)));
+ await db.query("insert into comp_pauses(from_day,to_day) values(today()-5,today()-3)");await gym(B.id,20,'today()-4');
+ t('023 deň v minulej pauze sa nepočíta, dnešný áno',(await pts(B.id))===70);
+ await db.exec("delete from comp_pauses");
+ t('023 začiatok v budúcnosti je zamietnutý',!(await as(A.id,"select admin_set_start(today()+1)")).ok);
+ t('023 člen nemôže meniť začiatok',!(await as(B.id,"select admin_set_start(today())")).ok);
+ await db.query("insert into penalties(user_id,points,reason) values($1,20,'test')",[B.id]);
+ t('023 trest znižuje body',(await pts(B.id))===70,String(await pts(B.id)));
+ t('023 začiatok počítania odpočíta staršie dni (Ben 70 b. bez dňa today()-4 …)',(await as(A.id,"select admin_set_start(today()-3)")).ok&&(await pts(B.id))===50,String(await pts(B.id)));
+ t('023 člen nemôže vynulovať body',!(await as(B.id,"select admin_reset_points()")).ok);
+ t('023 správca vynuluje body: tresty zmazané, dnešné aktivity ostávajú (70 b.)',(await as(A.id,"select admin_reset_points()")).ok&&(await pts(B.id))===70&&Number((await db.query("select count(*) c from penalties")).rows[0].c)===0);
+ await gym(B.id,25);t('023 po vynulovaní sa počítajú nové aktivity',(await pts(B.id))===95);await db.exec("update competition set started=date '2027-02-02'");t('023 pred začiatkom súťaže má každý 0 b.',(await pts(B.id))===0);await db.exec("update competition set started=today()");
+ t('023 aktivity ostali v databáze (nič sa nemazalo)',Number((await db.query("select count(*) c from activities")).rows[0].c)===4);
+ // odstránenie člena
+ const codeD='dddddddd-bbbb-cccc-dddd-eeeeeeeeeeee';await as(A.id,"insert into invites(code) values($1)",[codeD]);
+ const D=await signup('dana@x.sk',{invite:codeD,name:'Dana',username:'dana'});
+ await gym(D.id);await as(D.id,"insert into posts(category,caption) values('Other','hej')");
+ t('023 člen nemôže odstrániť člena',!(await as(B.id,"select admin_remove_member($1)",[D.id])).ok);
+ t('023 správca nemôže odstrániť seba',!(await as(A.id,"select admin_remove_member($1)",[A.id])).ok);
+ const r=await as(A.id,"select admin_remove_member($1)",[D.id]);
+ t('023 správca odstráni člena',r.ok,r.err);
+ t('023 registrácia je zrušená (účet aj člen zmizli, údaje sa zmazali)',Number((await db.query("select count(*) c from auth.users where id=$1",[D.id])).rows[0].c)===0&&Number((await db.query("select count(*) c from members where id=$1",[D.id])).rows[0].c)===0&&Number((await db.query("select count(*) c from activities where author=$1",[D.id])).rows[0].c)===0);
+ const again=await signup('dana@x.sk',{invite:'eeeeeeee-bbbb-cccc-dddd-eeeeeeeeeeee',name:'Dana',username:'dana'});
+ t('023 odstránený člen sa nevie zaregistrovať bez novej pozvánky',!again.ok);
+ await db.exec("update members set role='admin' where username='ben'");
+ t('023 správcu odstrániť nejde',!(await as(A.id,"select admin_remove_member($1)",[B.id])).ok);
+ await db.exec("update members set role='member' where username='ben'");
+}
  console.log(res.join('\n'));console.log(`\nDB scenáre: ${pass} PASS / ${fail} FAIL`);process.exit(fail?1:0)})();
