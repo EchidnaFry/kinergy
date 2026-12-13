@@ -90,8 +90,9 @@ async function draw(n){
    h=`<h1>${esc(m.name)}</h1><div class="row">${av(m,'big')}<div><b>@${esc(m.username)}</b><p class="mute">${n.length} príspevkov</p></div></div><p>${esc(m.bio)}</p>${statsHtml(st)}<p><a href="#stats/${uid}">Podrobné štatistiky</a> · <a href="#cal/${uid}">Kalendár</a></p>${await badgesHtml(uid)}`;
    if(uid===me.id)h+=`<p><a class="btn" href="#settings">Upraviť profil a nastavenia</a></p>`;
    h+=`<p class="mute">Rodina (${members.length})</p>${members.map(x=>person(x.id)).join('')}`;
-  }else h=logo+(view==='feed'?homeTabs('feed'):'');
-  h+=posts.map(p=>{const liked=p.likes.some(l=>l.user_id===me.id);return `<article>${person(p.author)}<span class="mute">${p.category}, ${new Date(p.created_at).toLocaleString('sk')}</span>${activityLine(p.activities)}${p.photo?`<img src="${urls[p.photo]}" alt="${esc(p.caption)}">`:''}
+  }else h=logo+(view==='feed'?homeTabs('feed')+composer():'');
+  if(uid){const pics=posts.filter(p=>p.photo);if(uid===me.id)h+=composer();if(pics.length)h+=`<div class="grid">${pics.map(p=>`<a href="#post/${p.id}"><img src="${urls[p.photo]}" alt="Fotka"></a>`).join('')}</div>`}
+  h+=posts.map(p=>{const liked=p.likes.some(l=>l.user_id===me.id);return `<article>${person(p.author)}<span class="mute">${p.category==='Other'?'':p.category+', '}${new Date(p.created_at).toLocaleString('sk')}</span>${activityLine(p.activities)}${p.photo?`<img src="${urls[p.photo]}" alt="${esc(p.caption)}">`:''}
    <div class="row"><button class="sm ${liked?'on':''}" onclick="like(${p.id},${liked})">♥ ${p.likes.length}</button><button class="sm" onclick="share('post',${p.id})">Do chatu</button><span class="mute">${p.comments.length} komentárov</span>${p.author===me.id||me.role==='admin'?`<span class="end">${p.activity_id&&p.author===me.id&&p.activities?.source==='manual'?`<button class="sm" onclick="location.hash='create/${p.activity_id}'">Upraviť</button> `:''}<button class="sm" onclick="${p.activity_id?`removeActivity(${p.activity_id})`:`removePost(${p.id})`}">Zmazať</button></span>`:''}</div>
    <p>${esc(p.caption)}</p>${p.comments.sort((a,b)=>a.id-b.id).map(c=>`<p><b>${esc(who(c.author).name)}</b> ${esc(c.body)}</p>`).join('')}
    <input placeholder="Komentár a Enter" maxlength="500" onkeydown="if(event.key==='Enter')comment(${p.id},this)"></article>`}).join('')||empty('Zatiaľ tu nič nie je. Zaznamenaj prvú aktivitu alebo zdieľaj fotku.','Zaznamenať aktivitu','#create');
@@ -114,6 +115,13 @@ async function publish(btn){
  if(!f)return fail('Vyber fotku.');
  btn.disabled=true;
  try{const photo=await upload(f,1280);ok(await sb.from('posts').insert({photo,category,caption}));say('Fotka zdieľaná.');location.hash='feed'}finally{btn.disabled=false}
+}
+const composer=()=>`<div class="card"><textarea id="status" maxlength="2000" placeholder="Čo máš nové?" aria-label="Status"></textarea><label class="mute">Fotka (nepovinná)<input id="sphoto" type="file" accept="image/*"></label><button onclick="postStatus(this)">Zverejniť</button></div>`;
+async function postStatus(btn){
+ const f=$('sphoto').files[0],caption=$('status').value.trim();
+ if(!f&&!caption)return fail('Napíš status alebo vyber fotku.');
+ btn.disabled=true;
+ try{const photo=f?await upload(f,1280):null;ok(await sb.from('posts').insert({photo,category:'Other',caption}));say('Zverejnené.');await render()}finally{btn.disabled=false}
 }
 async function like(id,liked){ok(await(liked?sb.from('likes').delete().match({post_id:id,user_id:me.id}):sb.from('likes').insert({post_id:id})));render()}
 async function comment(id,el){const body=el.value.trim();if(!body)return;el.disabled=true;const r=await sb.from('comments').insert({post_id:id,body});el.disabled=false;ok(r);render()}
