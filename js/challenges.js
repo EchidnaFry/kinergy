@@ -7,7 +7,7 @@ async function challengesHtml(mode){
  if(mode==='weekly')return weeklyHtml();
  if(mode==='daily')return dailyHtml();
  if(mode==='journey')return journeyHtml();
- return `<h1>Challenges</h1><a class="card hero mountain" href="#ch/daily"><h2>Moja 30-dňová výzva</h2><p>Každý deň malý krok. Vždy je pripravená nová.</p></a><a class="card hero family" href="#ch/family"><h2>Family Challenge</h2><p>Spoločný cieľ celej rodiny.</p></a><a class="card hero runner" href="#ch/weekly"><h2>Weekly Challenge</h2><p>Týždenný súboj o body, od pondelka do nedele.</p></a><a class="card hero journey" href="#ch/journey"><h2>Rodinná cesta</h2><p>Kilometre všetkých na jednej mape. Míľniky odomykajú spoločné odmeny.</p></a>`;
+ return `<h1>Challenges</h1><a class="card hero mountain" href="#ch/daily"><h2>Moja 10-dňová výzva</h2><p>Každý deň malý krok. Vždy je pripravená nová.</p></a><a class="card hero family" href="#ch/family"><h2>Family Challenge</h2><p>Spoločný cieľ celej rodiny.</p></a><a class="card hero runner" href="#ch/weekly"><h2>Weekly Challenge</h2><p>Týždenný súboj o body, od pondelka do nedele.</p></a><a class="card hero journey" href="#ch/journey"><h2>Rodinná cesta</h2><p>Kilometre všetkých na jednej mape. Míľniky odomykajú spoločné odmeny.</p></a>`;
 }
 async function familyHtml(){
  await sb.rpc('auto_challenge');
@@ -49,22 +49,25 @@ async function createChallenge(e){
  if(r.error)return fail(r.error.code==='23514'?'Skontroluj dátumy (najviac rok) a minimálny cieľ.':human(r.error));
  say('Výzva vytvorená. Nezabudni sa pripojiť.');render();
 }
+// Úrovne 10-dňovej výzvy (body musia sedieť s 026_daily_10.sql).
+const LEVELS=[{name:'Ľahká',x:1,p:5,bonus:20},{name:'Stredná',x:1.5,p:8,bonus:25},{name:'Ťažká',x:2.2,p:12,bonus:35},{name:'Extrém',x:3,p:20,bonus:50}];
 async function dailyHtml(){
  ok(await sb.rpc('daily_ready'));
  const c=ok(await sb.from('user_daily').select('*,daily_templates(*)').eq('user_id',me.id).eq('ended',false))?.[0];
- if(!c?.daily_templates)return '<h1>30-dňová výzva</h1>'+empty('Výzvu sa nepodarilo pripraviť. Skús to znova.');
+ if(!c?.daily_templates)return '<h1>10-dňová výzva</h1>'+empty('Výzvu sa nepodarilo pripraviť. Skús to znova.');
  const t=c.daily_templates,today=new Date().toLocaleDateString('sv',{timeZone:'Europe/Bratislava'}),doneToday=c.last_done===today;
- const amount=d=>Math.round((Number(t.base)+Number(t.step)*(d-1))*[0.6,1,1.5][(c.level||2)-1]);
- const day=Math.min(30,c.done+(doneToday?0:1)),rest=day%7===0;
+ const lv=LEVELS[(c.level||2)-1];
+ const amount=d=>Math.round((Number(t.base)+Number(t.step)*(d-1))*lv.x);
+ const day=Math.min(10,c.done+(doneToday?0:1)),rest=day%7===0;
  const swap='<button class="sm" onclick="dailySwap()" style="margin-top:14px">Chcem inú výzvu</button>';
- if(!c.level)return `<h1>30-dňová výzva</h1><div class="card"><h2>${esc(t.title)}</h2><p class="mute">Vyber si úroveň. Ak niečo bolí, prestaň.</p>
-  ${['Ľahká','Stredná','Ťažká'].map((l,i)=>`<button onclick="dailyStart(${i+1})" style="margin-top:8px">${l}: od ${Math.round(t.base*[0.6,1,1.5][i])} ${t.unit}</button>`).join('')}</div>${swap}`;
- return `<h1>30-dňová výzva</h1><div class="card"><h2>${esc(t.title)}</h2><p>Deň ${day} z 30: <b>${rest?'oddych':amount(day)+' '+t.unit}</b></p>
-  ${doneToday?'<p class="mute">Dnes splnené. Ďalší deň sa odomkne zajtra.</p>':`<button onclick="dailyTick(this,${day>=30})">${rest?'Oddýchnuté':'Splnené'}</button>`}<p class="mute">Za každý splnený deň +5 b., za dokončenie všetkých 30 dní ešte +50 b. navyše.</p></div>
-  <div class="cal">${[...Array(30)].map((_,i)=>`<a class="l${i<c.done?3:0}" title="${(i+1)%7?amount(i+1)+' '+t.unit:'oddych'}">${i+1}</a>`).join('')}</div>${swap}`;
+ if(!c.level)return `<h1>10-dňová výzva</h1><div class="card"><h2>${esc(t.title)}</h2><p class="mute">Vyber si úroveň. Ak niečo bolí, prestaň.</p>
+  ${LEVELS.map((l,i)=>`<button onclick="dailyStart(${i+1})" style="margin-top:8px">${l.name}: od ${Math.round(t.base*l.x)} ${t.unit}, +${l.p} b. denne</button>`).join('')}</div>${swap}`;
+ return `<h1>10-dňová výzva</h1><div class="card"><h2>${esc(t.title)}</h2><p>Deň ${day} z 10: <b>${rest?'oddych':amount(day)+' '+t.unit}</b></p>
+  ${doneToday?'<p class="mute">Dnes splnené. Ďalší deň sa odomkne zajtra.</p>':`<button onclick="dailyTick(this,${lv.p+(day>=10?lv.bonus:0)})">${rest?'Oddýchnuté':'Splnené'}</button>`}<p class="mute">Úroveň ${lv.name}: za každý splnený deň +${lv.p} b., za dokončenie všetkých 10 dní ešte +${lv.bonus} b. navyše.</p></div>
+  <div class="cal">${[...Array(10)].map((_,i)=>`<a class="l${i<c.done?3:0}" title="${(i+1)%7?amount(i+1)+' '+t.unit:'oddych'}">${i+1}</a>`).join('')}</div>${swap}`;
 }
 async function dailyStart(lvl){ok(await sb.rpc('daily_start',{lvl}));render()}
-async function dailyTick(btn,last){btn.disabled=true;const r=await sb.rpc('daily_tick');btn.disabled=false;ok(r);say(`Super, deň splnený! +${last?55:5} b.`);render()}
+async function dailyTick(btn,pts){btn.disabled=true;const r=await sb.rpc('daily_tick');btn.disabled=false;ok(r);say(`Super, deň splnený! +${pts} b.`);render()}
 async function dailySwap(){if(!confirm('Zmeniť výzvu? Ak si ju už začal, stratíš 20 bodov.'))return;ok(await sb.rpc('daily_swap'));render()}
 
 // Rodinná cesta: kilometre všetkých členov na jednej trase, míľniky odomykajú spoločné odmeny.
