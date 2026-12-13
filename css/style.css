@@ -294,3 +294,4 @@ input[type=date]::-webkit-calendar-picker-indicator{opacity:.7}
 #gifp[hidden],#plusm[hidden],#sheetbg[hidden]{display:none!important}
 #gifp #gifq{margin:0 0 8px;flex:none}
 #gifr{flex:1;min-height:0;overflow-y:auto;columns:2;column-gap:6px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.cs{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.cs small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

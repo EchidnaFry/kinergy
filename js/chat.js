@@ -47,15 +47,21 @@ function listen(){
  document.addEventListener('focusout',e=>{if(feedPending&&e.target===typingEl){feedPending=false;typingEl=null;if(onFeed())liveRefresh()}},true);
 }
 async function chatList(){
- const unread=ok(await sb.rpc('unread_by_chat'))||[],row=(to,pic,name)=>{const n=unread.find(u=>u.chat===to)?.n;return `<a class="card row" href="#chat/${to}">${pic}<b>${name}</b>${n?`<em class="end pill">${n}</em>`:''}</a>`};
+ const unread=ok(await sb.rpc('unread_by_chat'))||[];
+ // súkromné chaty: len tie, kde už nejaká správa padla (RLS vráti iba moje)
+ const dms=ok(await sb.from('messages').select('id,author,recipient,body,photo,deleted_at').not('recipient','is',null).order('id',{ascending:false}).limit(300))||[];
+ const seen=new Set(),convs=[];
+ for(const d of dms){const to=d.author===me.id?d.recipient:d.author;if(seen.has(to)||!members.some(m=>m.id===to))continue;seen.add(to);convs.push([to,d])}
+ const sub=d=>d.deleted_at?'Správa bola zmazaná':(d.author===me.id?'Ty: ':'')+(msgText(d.body)||(d.photo?'Fotka':'')),
+  row=(to,pic,name,line)=>{const n=unread.find(u=>u.chat===to)?.n;return `<a class="card row" href="#chat/${to}">${pic}<span class="cs"><b>${name}</b>${line?`<small class="mute">${esc(line)}</small>`:''}</span>${n?`<em class="end pill">${n}</em>`:''}</a>`};
  if(location.hash!=='#chat')return;
- app.innerHTML=`<h1>Správy</h1>${row('f','<img class="av" src="icons/icon-192.png" alt="">','Rodinný chat')}${members.filter(m=>m.id!==me.id).map(m=>row(m.id,av(m),esc(m.name))).join('')}${navHtml('chat')}`;
+ app.innerHTML=`<h1>Správy</h1>${row('f','<img class="av" src="icons/icon-192.png" alt="">','Komunitný chat','Spoločný chat pre všetkých')}${convs.length?`<h2>Súkromné správy</h2>${convs.map(([to,d])=>row(to,av(who(to)),esc(who(to).name),sub(d))).join('')}`:'<p class="mute">Súkromnú správu pošleš cez profil človeka, tlačidlom „Napísať správu“.</p>'}${navHtml('chat')}`;
  updateBadge();
 }
 async function chatView(arg){
  if(!arg)return chatList();
  peer=members.some(m=>m.id===arg&&m.id!==me.id)?arg:null;
- app.innerHTML=`<div class="chat"><h1><a href="#chat" aria-label="Späť">‹</a> ${peer?esc(who(peer).name):'Rodinný chat'}</h1><div id="list" aria-live="polite"></div><button id="newer" class="sm" hidden>↓ Nové správy</button>
+ app.innerHTML=`<div class="chat"><h1><a href="#chat" aria-label="Späť">‹</a> ${peer?esc(who(peer).name):'Komunitný chat'}</h1><div id="list" aria-live="polite"></div><button id="newer" class="sm" hidden>↓ Nové správy</button>
  <div id="sheetbg" hidden onclick="sheetClose()"></div>
  <div id="gifp" class="sheet" hidden><i class="grab"></i><input id="gifq" type="search" placeholder="Hľadaj GIF (napr. bravo, tanec)" aria-label="Hľadať GIF" oninput="gifTyped()" autocomplete="off"><div id="gifr"></div><p class="mute gifby">Powered by GIPHY</p></div>
  <div id="draft"></div><form id="send">${plusHtml()}<textarea id="text" rows="1" maxlength="2000" placeholder="Správa"></textarea><button>Poslať</button></form></div>${navHtml('chat')}`;
