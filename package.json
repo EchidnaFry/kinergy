@@ -1,0 +1,24 @@
+{
+  "name": "kinergy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KINERGY: rodinná fitness PWA (statický frontend + Supabase)",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "check": "node scripts/build.mjs --check",
+    "build": "node scripts/build.mjs",
+    "build:test": "node scripts/build.mjs --allow-placeholder",
+    "lint": "node scripts/lint.mjs",
+    "test:db": "node tests/db.test.mjs",
+    "test:ui": "node tests/ui.test.mjs",
+    "test": "npm run check && npm run lint && npm run test:db && npm run test:ui"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.0",
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
+    "jsdom": "^25.0.0"
+  }
+}

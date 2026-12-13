@@ -1,0 +1,165 @@
+const app=document.getElementById('app'),$=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let sb,me,members=[],urls={},timer,listening=false;
+setInterval(()=>urls={},3000e3);
+const say=(t,kind='ok')=>{const m=$('msg');m.className=kind;m.textContent=t;clearTimeout(timer);timer=setTimeout(()=>m.textContent='',5000)};
+const fail=t=>say(t,'err');
+// Zrozumiteľná chyba namiesto surovej správy z databázy. Vlastné hlášky z databázy (RAISE) prechádzajú bezo zmeny.
+const human=e=>{const m=String(e?.message||e||'');
+ if(!navigator.onLine||/failed to fetch|networkerror|load failed|network request failed/i.test(m))return 'Chýba pripojenie k internetu. Skús to znova.';
+ if(/invalid login/i.test(m))return 'Nesprávny e-mail alebo heslo.';
+ if(/email not confirmed/i.test(m))return 'Najprv potvrď e-mail (pozri aj spam).';
+ if(e?.code==='23505')return 'Táto hodnota už existuje (napr. používateľské meno je obsadené).';
+ if(e?.code==='23514')return 'Zadané hodnoty nie sú platné. Skontroluj ich.';
+ if(e?.code==='42501'||/row-level security|permission denied/i.test(m))return 'Na túto akciu nemáš oprávnenie.';
+ if(/exceeded the maximum allowed size|payload too large/i.test(m))return 'Fotka je príliš veľká.';
+ return m||'Niečo sa pokazilo. Skús to znova.'};
+const ok=r=>{if(r.error){fail(human(r.error));throw r.error}return r.data};
+const empty=(t,cta,href)=>`<div class="state"><p>${t}</p>${cta?`<a class="btn" href="${href}">${cta}</a>`:''}</div>`;
+const logo='<div class="logo"><img src="icons/icon-192.png" alt="">KINERGY</div>';
+const who=id=>members.find(m=>m.id===id)||{name:'?'};
+const av=(m,big='')=>urls[m.avatar]?`<img class="av ${big}" src="${urls[m.avatar]}" alt="">`:`<span class="av ${big}">${esc(m.name[0])}</span>`;
+const person=id=>`<a class="row" href="#u/${id}" style="color:#fff;text-decoration:none">${av(who(id))}<b>${esc(who(id).name)}</b></a>`;
+const CATS=['Gym','Running','Walking','Cycling','Hiking','Nutrition','Personal achievement','Other'];
+const NAV=[['home','Home','M3 11l9-8 9 8v10h-6v-6H9v6H3z'],['board','Leaderboard','M8 21V9h8v12M2 21v-7h6M16 21v-10h6v10'],['ch','Challenges','M5 21V4h13l-3 4 3 4H5'],['create','Activity','M12 5v14M5 12h14'],['chat','Chat','M4 4h16v12H9l-5 4z'],['me','Profile','M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0']];
+
+async function sign(paths){
+ const p=paths.filter(x=>x&&!urls[x]);
+ if(p.length)ok(await sb.storage.from('photos').createSignedUrls(p,3600)).forEach(s=>urls[s.path]=s.signedUrl);
+}
+function auth(join){
+ const code=new URLSearchParams(location.search).get('invite')||'';
+ join=join??!!code;
+ app.innerHTML=`${logo}<h1>Better together.</h1><form id="f">
+ ${join?`<input name="invite" placeholder="Pozývací kód" value="${esc(code)}" required><input name="name" placeholder="Meno" required maxlength="40"><input name="username" placeholder="Používateľské meno (malé písmená)" pattern="[a-z0-9_.]{3,20}" required><input name="family" placeholder="Názov rodiny (vypĺňa iba prvý správca)">`:''}
+ <input name="email" type="email" placeholder="E-mail" required><input name="password" type="password" placeholder="Heslo (aspoň 8 znakov)" minlength="8" required>
+ <button>${join?'Vytvoriť účet':'Prihlásiť sa'}</button></form>
+ <button class="sm" onclick="auth(${!join})" style="margin-top:14px">${join?'Už mám účet':'Mám pozvánku'}</button>`;
+ $('f').onsubmit=async e=>{e.preventDefault();const {email,password,...data}=Object.fromEntries(new FormData(e.target));
+  if(!join){const b=e.target.querySelector('button');b.disabled=true;try{ok(await sb.auth.signInWithPassword({email,password}));await start()}catch{}finally{b.disabled=false}return}
+  const r=await sb.auth.signUp({email,password,options:{data,emailRedirectTo:location.origin+location.pathname}});
+  if(r.error)return fail(navigator.onLine?'Registrácia zlyhala. Skontroluj pozvánku a skús iné používateľské meno.':human(r.error));
+  history.replaceState(null,'',location.pathname);auth(false);say('Skontroluj e-mail a potvrď adresu, potom sa prihlás.')};
+}
+async function start(){
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session)return auth();
+ members=ok(await sb.from('members').select());
+ me=members.find(m=>m.id===session.user.id);
+ if(!me){await sb.auth.signOut();auth(false);return fail('Účet ešte nie je aktívny. Potvrď e-mail z odkazu, ktorý sme ti poslali, a prihlás sa znova.')}
+ ok(await sb.rpc('sync_badges'));
+ listen();render();
+}
+const navHtml=view=>{const on={feed:'home',post:'home',stats:'me',cal:'me',u:'me'}[view]||view;
+ return `<div class="top"><a href="#notif" aria-label="Upozornenia">🔔<em id="bell"></em></a><a href="#settings" aria-label="Nastavenia">⚙️</a></div><nav aria-label="Hlavná navigácia">${NAV.map(([k,l,d])=>`<button class="${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="location.hash='${k}'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${l}</span>${k==='chat'?'<em id="unread"></em>':''}</button>`).join('')}</nav>`};
+let rseq=0;
+async function render(){
+ if(!me)return;
+ const n=++rseq,[view]=(location.hash.slice(1)||'home').split('/');
+ if(!app.querySelector('nav'))app.innerHTML=logo+'<div class="load" role="status"><i></i>Načítavam…</div>';
+ app.classList.add('busy');
+ try{await draw(n)}
+ catch(e){if(n===rseq)app.innerHTML=logo+`<div class="state err" role="alert"><h2>Nepodarilo sa načítať</h2><p>${esc(human(e))}</p><button onclick="render()">Skúsiť znova</button></div>`+navHtml(view)}
+ finally{if(n===rseq)app.classList.remove('busy')}
+}
+async function draw(n){
+ const [view,arg]=(location.hash.slice(1)||'home').split('/');
+ members=ok(await sb.from('members').select());me=who(me.id);
+ await sign(members.map(m=>m.avatar));
+ let h='';
+ if(n!==rseq)return;
+ if(view==='chat')return chatView();
+ else if(view==='home')h=await dashboardHtml();
+ else if(view==='stats')h=await statsHtmlPage(members.some(x=>x.id===arg)?arg:undefined);
+ else if(view==='cal'){const [,u,m,d]=location.hash.slice(1).split('/'),id=members.some(x=>x.id===u)?u:undefined;
+  h=await calendarHtml(id,/^\d{4}-(0[1-9]|1[0-2])$/.test(m)?m:undefined,/^\d{4}-\d{2}-\d{2}$/.test(d)?d:undefined)}
+ else if(view==='settings')h=await settingsHtml();
+ else if(view==='notif')h=await notificationsHtml();
+ else if(view==='ch')h=await challengesHtml(arg);
+ else if(view==='board')h=await boardHtml();
+ else if(view==='create')h=await createHtml(arg);
+ else{
+  const uid=view==='u'?arg:view==='me'?me.id:null;
+  if(view==='u'&&!members.some(x=>x.id===uid)){app.innerHTML=logo+empty('Tento profil sa nenašiel.','Späť domov','#home')+navHtml('me');return}
+  let q=sb.from('posts').select('*,activities(*),likes(user_id),comments(id,author,body)').order('created_at',{ascending:false}).limit(50);
+  if(uid)q=q.eq('author',uid);
+  if(view==='post')q=q.eq('id',arg);
+  const posts=ok(await q);await sign(posts.map(p=>p.photo));
+  if(uid){const m=who(uid),n=ok(await sb.from('posts').select('category').eq('author',uid));
+   const st=ok(await sb.rpc('leaderboard',{period:'all'})).find(r=>r.user_id===uid);
+   h=`<h1>${esc(m.name)}</h1><div class="row">${av(m,'big')}<div><b>@${esc(m.username)}</b><p class="mute">${n.length} príspevkov</p></div></div><p>${esc(m.bio)}</p>${statsHtml(st)}<p><a href="#stats/${uid}">Podrobné štatistiky</a> · <a href="#cal/${uid}">Kalendár</a></p>${await badgesHtml(uid)}`;
+   if(uid===me.id)h+=`<p><a class="btn" href="#settings">Upraviť profil a nastavenia</a></p>`;
+   h+=`<p class="mute">Rodina (${members.length})</p>${members.map(x=>person(x.id)).join('')}`;
+  }else h=logo+(view==='feed'?homeTabs('feed'):'');
+  h+=posts.map(p=>{const liked=p.likes.some(l=>l.user_id===me.id);return `<article>${person(p.author)}<span class="mute">${p.category}, ${new Date(p.created_at).toLocaleString('sk')}</span>${activityLine(p.activities)}${p.photo?`<img src="${urls[p.photo]}" alt="${esc(p.caption)}">`:''}
+   <div class="row"><button class="sm ${liked?'on':''}" onclick="like(${p.id},${liked})">♥ ${p.likes.length}</button><button class="sm" onclick="share('post',${p.id})">Do chatu</button><span class="mute">${p.comments.length} komentárov</span>${p.author===me.id||me.role==='admin'?`<span class="end">${p.activity_id&&p.author===me.id&&p.activities?.source==='manual'?`<button class="sm" onclick="location.hash='create/${p.activity_id}'">Upraviť</button> `:''}<button class="sm" onclick="${p.activity_id?`removeActivity(${p.activity_id})`:`removePost(${p.id})`}">Zmazať</button></span>`:''}</div>
+   <p>${esc(p.caption)}</p>${p.comments.sort((a,b)=>a.id-b.id).map(c=>`<p><b>${esc(who(c.author).name)}</b> ${esc(c.body)}</p>`).join('')}
+   <input placeholder="Komentár a Enter" maxlength="500" onkeydown="if(event.key==='Enter')comment(${p.id},this)"></article>`}).join('')||empty('Zatiaľ tu nič nie je. Zaznamenaj prvú aktivitu alebo zdieľaj fotku.','Zaznamenať aktivitu','#create');
+ }
+ if(n!==rseq)return;
+ app.innerHTML=h+navHtml(view);
+ focusShared();updateBadge();bellCount();
+ celebrate();
+}
+async function upload(file,size){
+ if(!file.type.startsWith('image/')||file.size>25e6){fail('Vyber fotku do 25 MB.');throw new Error('file')}
+ const img=await createImageBitmap(file).catch(e=>{fail('Fotku sa nepodarilo načítať.');throw e});
+ const s=Math.min(1,size/Math.max(img.width,img.height)),c=document.createElement('canvas');
+ c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82)),path=`${me.id}/${crypto.randomUUID()}.jpg`;
+ ok(await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg'}));return path;
+}
+async function publish(btn){
+ const f=$('file').files[0],category=$('cat').value,caption=$('cap').value.trim();
+ if(!f)return fail('Vyber fotku.');
+ btn.disabled=true;
+ try{const photo=await upload(f,1280);ok(await sb.from('posts').insert({photo,category,caption}));say('Fotka zdieľaná.');location.hash='feed'}finally{btn.disabled=false}
+}
+async function like(id,liked){ok(await(liked?sb.from('likes').delete().match({post_id:id,user_id:me.id}):sb.from('likes').insert({post_id:id})));render()}
+async function comment(id,el){const body=el.value.trim();if(!body)return;el.disabled=true;const r=await sb.from('comments').insert({post_id:id,body});el.disabled=false;ok(r);render()}
+async function removePost(id){
+ if(!confirm('Zmazať príspevok?'))return;
+ const [p]=ok(await sb.from('posts').select('photo').eq('id',id));
+ ok(await sb.from('posts').delete().eq('id',id));
+ if(p?.photo)await sb.storage.from('photos').remove([p.photo]);
+ say('Príspevok zmazaný.');render();
+}
+async function saveProfile(btn){
+ const d={name:$('nm').value.trim(),username:$('un').value.trim(),bio:$('bio').value.trim()},f=$('ava').files[0];
+ if(!d.name)return fail('Meno nesmie byť prázdne.');
+ if(!/^[a-z0-9_.]{3,20}$/.test(d.username))return fail('Používateľské meno: 3 až 20 malých písmen, čísel, bodiek alebo podčiarkovníkov.');
+ btn.disabled=true;
+ try{if(f)d.avatar=await upload(f,400);
+  ok(await sb.from('members').update(d).eq('id',me.id));say('Profil uložený.');await render()}
+ finally{btn.disabled=false}
+}
+async function settingsHtml(){
+ return `<h1>Nastavenia</h1><h2>Profil</h2><input id="nm" value="${esc(me.name)}" maxlength="40" aria-label="Meno" placeholder="Meno"><input id="un" value="${esc(me.username)}" aria-label="Používateľské meno" placeholder="Používateľské meno"><textarea id="bio" maxlength="200" placeholder="Bio" aria-label="Bio">${esc(me.bio)}</textarea>
+ <label class="mute">Profilová fotka<input id="ava" type="file" accept="image/*"></label><button onclick="saveProfile(this)">Uložiť profil</button>
+ ${me.role==='admin'?'<h2>Pozvánky</h2><p class="mute">Odkaz platí 7 dní a pre jedného človeka.</p><button onclick="invite()">Vytvoriť pozvánku</button><input id="link" readonly placeholder="Tu sa zobrazí odkaz" aria-label="Odkaz na pozvánku">':''}
+ <h2>Upozornenia</h2>${await notifSettingsHtml()}
+ <h2>Aplikácia</h2>${installHtml()}<button class="sm" onclick="logout()" style="margin-top:14px">Odhlásiť sa</button>`;
+}
+let installEv;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e});
+addEventListener('appinstalled',()=>{installEv=null});
+const installHtml=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone?'<p class="mute">Aplikácia je nainštalovaná.</p>'
+ :installEv?'<button onclick="installApp()">Nainštalovať aplikáciu</button>'
+ :/iphone|ipad/i.test(navigator.userAgent)?'<p class="mute">iPhone/iPad: v Safari klepni na Zdieľať a vyber „Pridať na plochu“.</p>'
+ :'<p class="mute">Inštalácia: v ponuke prehliadača vyber „Nainštalovať aplikáciu“ alebo „Pridať na plochu“.</p>';
+async function installApp(){if(!installEv)return;installEv.prompt();await installEv.userChoice;installEv=null;render()}
+async function invite(){
+ const code=crypto.randomUUID();ok(await sb.from('invites').insert({code}));
+ $('link').value=location.origin+location.pathname+'?invite='+code;$('link').select();say('Pozvánka vytvorená. Odkaz je v poli nižšie.');
+}
+async function logout(){await dropPush().catch(()=>{});await sb.removeAllChannels();listening=false;await sb.auth.signOut();me=null;urls={};location.hash='';auth(false)}
+if(!window.supabase||SUPABASE_URL.includes('TVOJ'))app.innerHTML=logo+'<p>Doplň údaje v js/config.js (postup je v README.md) a skontroluj internet.</p>';
+else{sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);addEventListener('hashchange',render);
+ sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&me){me=null;urls={};listening=false;auth(false)}});
+ start().catch(e=>{app.innerHTML=logo+`<div class="state err" role="alert"><h2>Nepodarilo sa spustiť aplikáciu</h2><p>${esc(human(e))}</p><button onclick="location.reload()">Skúsiť znova</button></div>`})}
+// Offline pruh a zachytenie chýb, ktoré by inak ticho zmizli.
+const net=document.createElement('div');net.id='net';net.setAttribute('role','status');net.textContent='Si offline. Zmeny sa neuložia, kým sa nepripojíš.';document.body.append(net);
+const netState=()=>{net.hidden=navigator.onLine};netState();
+addEventListener('online',()=>{netState();if(me)render()});addEventListener('offline',netState);
+addEventListener('unhandledrejection',e=>{e.preventDefault();if(!$('msg').textContent)fail(human(e.reason))});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');

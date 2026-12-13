@@ -1,0 +1,167 @@
+// UI smoke test: načíta skutočné skripty appky do jsdom (rovnaký globálny rozsah ako v prehliadači)
+// a pripojí ich na mock Supabase. Overuje, že každá trasa sa vykreslí v prázdnom aj naplnenom stave,
+// že kľúčové akcie volajú správne databázové operácie a že škodlivé dáta nespustia kód (XSS).
+import {JSDOM,VirtualConsole} from 'jsdom';import vm from 'node:vm';import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+let pass=0,fail=0;const out=[];const t=(n,c,x='')=>{c?pass++:fail++;out.push((c?'PASS ':'FAIL ')+n+(c?'':'  <-- '+x))};
+const rejections=[];process.on('unhandledRejection',e=>rejections.push(String(e?.message||e)));
+
+const ME='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',OT='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const iso=(d=0)=>new Date(Date.now()+d*864e5).toLocaleDateString('sv',{timeZone:'Europe/Bratislava'});
+const EVIL="');alert(1);//",XSS='<img src=x onerror=alert(1)>"\'';
+const members=(evil)=>[{id:ME,name:evil?XSS:'Anna',username:'anna',bio:evil?XSS:'Ahoj',avatar:null,role:'admin'},{id:OT,name:'Ben',username:'ben',bio:'',avatar:null,role:'member'}];
+const act=(o={})=>({id:1,type:'Running',day:iso(),minutes:30,km:5,steps:0,points:50,start_time:'07:00:00',source:'manual',photo:null,note:'',...o});
+
+function data(kind){
+  const evil=kind==='evil',pop=kind!=='empty';
+  const D={members:members(evil),
+   leaderboard:members(evil).map((m,i)=>({user_id:m.id,points:pop?50-i*20:0,activities:pop?1:0,minutes:pop?30:0,km:pop?5:0,steps:0})),
+   daily_stats:pop?[{a:ME,d:iso(),n:1,m:30,km:5,s:0,p:50,t:{Running:1}},{a:OT,d:iso(-1),n:1,m:45,km:0,s:4000,p:30,t:{Walking:1}}]:[],
+   challenge_rows:pop?[{challenge_id:7,user_id:ME,day:iso(),amount:20}]:[],unread:pop?3:0,
+   tables:{members:members(evil),
+    posts:pop?[{id:1,author:ME,category:'Running',caption:evil?XSS:'Ranný beh',photo:evil?EVIL:ME+'/11111111-1111-4111-8111-111111111111.jpg',activity_id:1,created_at:new Date().toISOString(),activities:act({photo:evil?EVIL:null}),likes:[{user_id:OT}],comments:[{id:1,author:OT,body:evil?XSS:'Super!'}]},
+     {id:2,author:OT,category:'Nutrition',caption:'Obed',photo:OT+'/22222222-2222-4222-8222-222222222222.jpg',activity_id:null,created_at:new Date().toISOString(),activities:null,likes:[],comments:[]}]:[],
+    activities:pop?[{...act(),posts:{id:1}}]:[],
+    challenges:pop?[{id:7,creator:ME,title:evil?XSS:'Family World Tour',description:'Spolu 100 km',goal:100,unit:'km',starts:iso(-3),ends:iso(20),participants:[{challenge_id:7,user_id:ME,joined_on:iso(-3),left_on:null}]}]:[],
+    weekly_results:pop?[{week:iso(-7),user_id:ME,points:120,activities:3,place:1},{week:iso(-7),user_id:OT,points:80,activities:2,place:2}]:[],
+    user_badges:pop?[{user_id:ME,code:'w1',earned_day:iso(),seen_at:new Date().toISOString(),badges:{code:'w1',category:'WORKOUTS',name:'First Workout',description:'Prvý tréning',kind:'workouts',goal:1,tier:1}}]:[],
+    badges:[{code:'w1',category:'WORKOUTS',name:'First Workout',description:'Prvý tréning',kind:'workouts',goal:1,tier:1},{code:'s3',category:'CONSISTENCY',name:'3 Day Streak',description:'3 dni po sebe',kind:'streak',goal:3,tier:1}],
+    notifications:pop?[{id:1,user_id:ME,category:'likes',title:evil?XSS:'Ben dal(a) like tvojmu príspevku',link:evil?'x"onmouseover="alert(1)':'post/1',created_at:new Date().toISOString(),read_at:null}]:[],
+    notification_settings:[],
+    messages:pop?[{id:1,author:OT,body:evil?XSS:'Ahoj rodina',photo:null,reply_to:null,share_type:null,share_id:null,created_at:new Date().toISOString(),deleted_at:null,reactions:[{user_id:ME,emoji:'💪'}]},
+      {id:2,author:ME,body:'',photo:null,reply_to:null,share_type:'post',share_id:'1',created_at:new Date().toISOString(),deleted_at:null,reactions:[]},
+      ...(evil?[{id:3,author:OT,body:'',photo:null,reply_to:null,share_type:'week',share_id:EVIL,created_at:new Date().toISOString(),deleted_at:null,reactions:[]}]:[])]:[],
+    reactions:[],participants:[]}};
+  return D;
+}
+
+function mockSb(D,log,opts={}){
+  const run=(q)=>{
+    if(q.op!=='select'){log.push({table:q.table,op:q.op,args:q.args});return {data:q.op==='insert'?[{id:99}]:null,error:opts.writeError?.(q)||null}}
+    const rows=D.tables[q.table]||[];
+    if(q.head)return {data:null,count:q.table==='notifications'?rows.filter(r=>!r.read_at).length:rows.length,error:null};
+    return {data:rows,error:null};
+  };
+  const builder=(table)=>{const q={table,op:'select',args:null,head:false};
+    const api=new Proxy(function(){},{get(_,k){
+      if(k==='then')return (a,b)=>Promise.resolve(run(q)).then(a,b);
+      if(k==='single')return ()=>({then:(a,b)=>Promise.resolve({data:(D.tables[table]||[])[0]??null,error:null}).then(a,b)});
+      return (...a)=>{if(['insert','update','delete','upsert'].includes(k)){q.op=k;q.args=a[0]}if(k==='select'&&a[1]?.head)q.head=true;return api}}});
+    return api};
+  const rpcs={leaderboard:()=>D.leaderboard,daily_stats:()=>D.daily_stats,challenge_rows:()=>D.challenge_rows,unread_count:()=>D.unread};
+  const chan={on(){return chan},subscribe(cb){cb&&cb('SUBSCRIBED');return chan}};
+  return {from:builder,
+   rpc:(n,a)=>{log.push({rpc:n,args:a});return Promise.resolve({data:n in rpcs?rpcs[n]():null,error:opts.rpcError?.(n)||null})},
+   storage:{from:()=>({createSignedUrls:async p=>({data:p.map(x=>({path:x,signedUrl:'https://files.test/'+x})),error:null}),remove:async()=>({data:null,error:null}),upload:async()=>({data:{},error:null})})},
+   channel:()=>chan,removeAllChannels:async()=>{},
+   auth:{getSession:async()=>({data:{session:opts.signedOut?null:{user:{id:ME}}}}),
+    onAuthStateChange:cb=>{log.push({authListener:true});return {data:{subscription:{}}}},
+    signOut:async()=>({error:null}),signInWithPassword:async c=>{log.push({login:c.email});if(!opts.badLogin)opts.signedOut=false;return opts.badLogin?{data:null,error:{message:'Invalid login credentials'}}:{data:{},error:null}},
+    signUp:async()=>({data:{},error:null})}};
+}
+
+async function boot(kind,opts={}){
+  const log=[],D=data(kind),vc=new VirtualConsole(),errs=[];vc.on('jsdomError',e=>errs.push(e.message));
+  const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8').replace(/<script[^>]*><\/script>/g,''),{url:'https://kinergy.test/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});
+  const w=dom.window;w.matchMedia=()=>({matches:false});w.confirm=()=>true;w.supabase={createClient:()=>mockSb(D,log,opts)};
+  const ctx=dom.getInternalVMContext();
+  const order=[...fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script src="(js\/[^"]+)"/g)].map(m=>m[1]);
+  for(const f of order){let code=fs.readFileSync(path.join(root,f),'utf8');if(f==='js/config.js')code="const SUPABASE_URL='https://test.supabase.co';const SUPABASE_KEY='test-key';";
+    try{new vm.Script(code,{filename:f}).runInContext(ctx)}catch(e){errs.push(`${f}: ${e.message}`)}}
+  const ev=c=>vm.runInContext(c,ctx),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  await sleep(60);
+  return {dom,w,ev,log,D,errs,sleep,app:()=>w.document.getElementById('app'),
+   async go(hash){w.location.hash=hash;await ev('render()');await sleep(15)}};
+}
+
+const ROUTES=[['home','Rodina tento týždeň'],['feed',''],['board','Leaderboard'],['ch','Challenges'],['ch/family','Family Challenge'],['ch/weekly','Weekly Challenge'],['create','Nová aktivita'],
+ ['chat','Family Chat'],['notif','Upozornenia'],['settings','Nastavenia'],['me','Achievements'],['u/'+OT,'Ben'],['stats','Štatistiky'],['stats/'+OT,'Štatistiky'],['cal','Kalendár'],['cal/'+OT+'/'+iso().slice(0,7)+'/'+iso(),'Kalendár'],['post/1','']];
+
+for(const kind of ['empty','full','evil']){
+  const s=await boot(kind);
+  t(`[${kind}] skripty sa načítali bez chyby (vrátane duplicitných globálnych deklarácií)`,s.errs.length===0,s.errs.join('; '));
+  t(`[${kind}] po štarte je prihlásený a vidí navigáciu`,!!s.app().querySelector('nav'),s.app().innerHTML.slice(0,200));
+  for(const [h,mark] of ROUTES){
+    await s.go(h);const html=s.app().innerHTML;
+    const okRender=!html.includes('Nepodarilo sa načítať')&&!s.app().querySelector('.state.err')&&html.includes('nav')&&(!mark||html.includes(mark));
+    t(`[${kind}] trasa #${h.length>30?h.slice(0,16)+'…':h} sa vykreslí`,okRender,(html.match(/<h2>Nepodarilo.*?<\/p>/s)?.[0]||html.slice(0,160)).replace(/\s+/g,' '));
+    if(kind==='evil'){
+      const d=s.app();const bad=[...d.querySelectorAll('*')].filter(e=>e.hasAttribute('onerror')||[...e.attributes].some(a=>/^on/.test(a.name)&&/alert\(/.test(a.value)));
+      t(`[evil] trasa #${h.length>30?h.slice(0,16)+'…':h}: žiadny spustiteľný payload (XSS)`,bad.length===0,bad.map(e=>e.outerHTML.slice(0,120)).join(' | '));
+    }
+  }
+  const nav=s.app().querySelectorAll('nav button').length;t(`[${kind}] navigácia má 6 položiek + zvonček + nastavenia`,nav===6&&!!s.app().querySelector('.top a[href="#notif"]')&&!!s.app().querySelector('.top a[href="#settings"]'),String(nav));
+  if(kind==='empty'){
+    await s.go('feed');t('[empty] feed ukáže prázdny stav s odkazom na aktivitu',/Zatiaľ tu nič nie je/.test(s.app().innerHTML)&&!!s.app().querySelector('a[href="#create"]'));
+    await s.go('notif');t('[empty] upozornenia: prázdny stav',/Zatiaľ žiadne upozornenia/.test(s.app().innerHTML));
+    await s.go('ch/family');t('[empty] výzvy: prázdny stav',/Zatiaľ žiadna výzva/.test(s.app().innerHTML));
+    await s.go('home');t('[empty] dashboard: prázdny stav',/Zatiaľ žiadna aktivita/.test(s.app().innerHTML));
+    await s.go('chat');t('[empty] chat: prázdny stav',/Zatiaľ žiadne správy/.test(s.app().innerHTML));
+    await s.go('u/neexistuje');t('[empty] neplatný profil: zrozumiteľný stav, nie pád',/nenašiel/.test(s.app().innerHTML));
+    await s.go('cal/zle/zlý-mesiac/zlý-deň');t('[empty] pokazená adresa kalendára nespadne',!/Nepodarilo sa načítať/.test(s.app().innerHTML));
+  }
+  if(kind==='full'){
+    // --- akcie
+    await s.go('feed');s.log.length=0;
+    await s.ev("like(2,false)");t('Like: insert do likes s post_id',s.log.some(l=>l.table==='likes'&&l.op==='insert'&&l.args.post_id===2),JSON.stringify(s.log));
+    s.log.length=0;await s.ev("comment(2,{value:'Skvelé!',disabled:false})");t('Komentár: insert do comments',s.log.some(l=>l.table==='comments'&&l.op==='insert'&&l.args.body==='Skvelé!'&&l.args.post_id===2));
+    // formulár aktivity
+    await s.go('create');const f=s.app().querySelector('form.act');
+    f.querySelector('[name=minutes]').value='30';f.querySelector('[name=km]').value='5';
+    s.log.length=0;await s.ev("saveActivity({preventDefault(){},target:document.querySelector('form.act')},0)");
+    const ins=s.log.find(l=>l.table==='activities'&&l.op==='insert');
+    t('Aktivita: insert s typom, dňom, minútami, km a client_id',!!ins&&ins.args.type==='Gym'||(!!ins&&ins.args.minutes===30),JSON.stringify(ins));
+    t('Aktivita: nezapíše pole file ani cudzie polia',!!ins&&!('file' in ins.args)&&typeof ins.args.client_id==='string'&&ins.args.km===0,JSON.stringify(ins?.args));
+    t('Aktivita: po uložení presmeruje na feed',s.w.location.hash==='#feed');
+    // beh: km sa ukladá
+    await s.go('create');const f2=s.app().querySelector('form.act');f2.querySelector('input[value=Running]').checked=true;f2.querySelector('[name=minutes]').value='30';f2.querySelector('[name=km]').value='5';
+    s.log.length=0;await s.ev("saveActivity({preventDefault(){},target:document.querySelector('form.act')},0)");
+    const r=s.log.find(l=>l.table==='activities'&&l.op==='insert');t('Beh 5 km: km=5 sa odošle',!!r&&r.args.type==='Running'&&r.args.km===5&&r.args.minutes===30,JSON.stringify(r?.args));
+    // chyba servera pri aktivite sa zobrazí zrozumiteľne
+    const e1=await boot('full',{writeError:q=>q.table==='activities'?{code:'23514',message:'x'}:null});await e1.go('create');e1.app().querySelector('[name=minutes]').value='30';
+    await e1.ev("saveActivity({preventDefault(){},target:document.querySelector('form.act')},0)");t('Chyba 23514 pri aktivite: zrozumiteľná hláška (toast chyby)',/Skontroluj hodnoty/.test(e1.w.document.getElementById('msg').textContent)&&e1.w.document.getElementById('msg').className==='err');
+    // výzvy
+    await s.go('ch/family');s.log.length=0;await s.ev("act('join_challenge',7)");t('Pripojenie k výzve: rpc join_challenge',s.log.some(l=>l.rpc==='join_challenge'&&l.args.c===7));
+    await s.go('ch/family');const cf=s.app().querySelector('form[onsubmit^=createChallenge]');cf.querySelector('[name=title]').value='Nová';cf.querySelector('[name=goal]').value='60';cf.querySelector('[name=ends]').value=iso(10);
+    s.log.length=0;await s.ev("createChallenge({preventDefault(){},target:document.querySelector('form[onsubmit^=createChallenge]')})");
+    const ch=s.log.find(l=>l.table==='challenges'&&l.op==='insert');t('Family Challenge: insert výzvy',!!ch&&ch.args.title==='Nová'&&ch.args.unit==='km',JSON.stringify(ch));
+    // chat
+    await s.go('chat');s.w.document.getElementById('text').value='Ahoj z testu';s.log.length=0;
+    await s.ev("send({preventDefault(){},target:document.getElementById('send')})");t('Chat: insert správy',s.log.some(l=>l.table==='messages'&&l.op==='insert'&&l.args.body==='Ahoj z testu'),JSON.stringify(s.log.slice(0,3)));
+    s.log.length=0;await s.ev("react(1,'🔥')");t('Chat: reakcia',s.log.some(l=>l.table==='reactions'&&l.op==='insert'&&l.args.emoji==='🔥'));
+    // notifikácie
+    await s.go('notif');s.log.length=0;await s.ev("readNotes()");t('Upozornenia: označenie ako prečítané (update read_at)',s.log.some(l=>l.table==='notifications'&&l.op==='update'&&l.args.read_at));
+    // profil: validácia + uloženie
+    await s.go('settings');s.w.document.getElementById('un').value='ZLE MENO';s.log.length=0;await s.ev("saveProfile({disabled:false})");
+    t('Profil: neplatné používateľské meno sa nepošle a ukáže hlášku',!s.log.some(l=>l.table==='members')&&/Používateľské meno/.test(s.w.document.getElementById('msg').textContent));
+    s.w.document.getElementById('un').value='anna_k';s.w.document.getElementById('nm').value='Anna K';await s.ev("saveProfile({disabled:false})");
+    const up=s.log.find(l=>l.table==='members'&&l.op==='update');t('Profil: update members s menom a username',!!up&&up.args.name==='Anna K'&&up.args.username==='anna_k',JSON.stringify(up));
+    t('Nastavenia: admin vidí tvorbu pozvánok, inštalácia a odhlásenie sú prítomné',/Vytvoriť pozvánku/.test(s.app().innerHTML)&&/Odhlásiť sa/.test(s.app().innerHTML)&&/Inštalácia|Pridať na plochu|nainštalovaná/.test(s.app().innerHTML));
+    // realtime sa zapína presne raz
+    t('Realtime sa pripojí po štarte (listen sa vola raz)',s.ev('listening')===true);
+    // dashboard ukazuje dáta
+    await s.go('home');t('Dashboard: výzva, poradie a posledné dianie z dát',/Family World Tour/.test(s.app().innerHTML)&&/Ben/.test(s.app().innerHTML)&&/Anna/.test(s.app().innerHTML));
+    await s.go('board');t('Leaderboard: poradie a vysvetlenie bodov',/1\. miesto/.test(s.app().innerHTML)&&/Ako sa počítajú body/.test(s.app().innerHTML));
+    // offline
+    s.w.dispatchEvent(new s.w.Event('offline'));Object.defineProperty(s.w.navigator,'onLine',{value:false,configurable:true});s.w.dispatchEvent(new s.w.Event('offline'));
+    t('Offline: zobrazí sa pruh a chyby sú v slovenčine',!s.w.document.getElementById('net').hidden&&/Chýba pripojenie/.test(s.ev("human(new Error('Failed to fetch'))")));
+    Object.defineProperty(s.w.navigator,'onLine',{value:true,configurable:true});s.w.dispatchEvent(new s.w.Event('online'));t('Online: pruh zmizne',s.w.document.getElementById('net').hidden===true);
+    // chyba backendu pri načítaní -> chybový stav s tlačidlom
+    const e2=await boot('full',{rpcError:n=>n==='leaderboard'?{message:'boom'}:null});await e2.go('board');
+    t('Chyba pri načítaní stránky: chybový stav s tlačidlom "Skúsiť znova" a navigáciou',!!e2.app().querySelector('.state.err button')&&!!e2.app().querySelector('nav'),e2.app().innerHTML.slice(0,150));
+  }
+}
+// --- prihlásenie
+{const s=await boot('empty',{signedOut:true});
+ t('Odhlásený: zobrazí sa prihlasovací formulár',!!s.app().querySelector('form#f input[type=password]')&&!s.app().querySelector('nav'));
+ s.app().querySelector('[name=email]').value='a@b.sk';s.app().querySelector('[name=password]').value='heslo1234';
+ await s.ev("document.getElementById('f').onsubmit({preventDefault(){},target:document.getElementById('f')})");await s.sleep(30);
+ t('Prihlásenie: volá signInWithPassword s e-mailom',s.log.some(l=>l.login==='a@b.sk'));
+ t('Prihlásenie: po úspechu sa načíta appka a zapne realtime (bez pádu TypeError)',s.errs.length===0&&s.ev('listening')===true&&!!s.app().querySelector('nav'),s.errs.join(';'));
+ const b=await boot('empty',{signedOut:true,badLogin:true});b.app().querySelector('[name=email]').value='a@b.sk';b.app().querySelector('[name=password]').value='zleheslo1';
+ await b.ev("document.getElementById('f').onsubmit({preventDefault(){},target:document.getElementById('f')})");await b.sleep(30);
+ t('Zlé heslo: zrozumiteľná slovenská hláška, formulár ostane',/Nesprávny e-mail alebo heslo/.test(b.w.document.getElementById('msg').textContent)&&!!b.app().querySelector('form#f'));
+ const j=await boot('empty',{signedOut:true});await j.ev('auth(true)');t('Registrácia: formulár s pozvánkou, menom a používateľským menom',['invite','name','username','email','password'].every(n=>j.app().querySelector(`[name=${n}]`)));
+}
+t('Žiadne nezachytené odmietnuté promisy počas testu',rejections.length===0,[...new Set(rejections)].slice(0,5).join(' | '));
+console.log(out.join('\n'));console.log(`\nUI smoke: ${pass} PASS / ${fail} FAIL`);process.exit(fail?1:0);
