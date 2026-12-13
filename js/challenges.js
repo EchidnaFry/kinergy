@@ -70,37 +70,36 @@ async function dailyStart(lvl){ok(await sb.rpc('daily_start',{lvl}));render()}
 async function dailyTick(btn,pts){btn.disabled=true;const r=await sb.rpc('daily_tick');btn.disabled=false;ok(r);say(`Super, deň splnený! +${pts} b.`);render()}
 async function dailySwap(){if(!confirm('Zmeniť výzvu? Ak si ju už začal, stratíš 20 bodov.'))return;ok(await sb.rpc('daily_swap'));render()}
 
-// Rodinná cesta: kilometre všetkých členov na jednej trase, míľniky odomykajú spoločné odmeny.
-const ROUTE=[[20,200],[120,200],[120,160],[40,160],[40,120],[200,120],[200,80],[90,80],[90,40],[300,40]];
-function routeAt(frac){
- const seg=ROUTE.slice(1).map((p,i)=>Math.hypot(p[0]-ROUTE[i][0],p[1]-ROUTE[i][1])),len=seg.reduce((a,b)=>a+b,0);
- let left=Math.min(1,Math.max(0,frac))*len;const pts=[ROUTE[0]];
- for(let i=0;i<seg.length;i++){
-  const [a,b]=[ROUTE[i],ROUTE[i+1]];
-  if(left>=seg[i]){pts.push(b);left-=seg[i];continue}
-  const f=seg[i]?left/seg[i]:0;pts.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]);break;
- }
- return pts;
-}
-const routePoint=frac=>routeAt(frac).at(-1);
-const pathOf=pts=>'M'+pts.map(p=>p.map(n=>Math.round(n*10)/10).join(' ')).join('L');
+// Rodinná cesta: kilometre všetkých na jednej dlhej trase rozdelenej na etapy.
+let jTab=null;
+const stage=x=>x.route||'Európa';
+function journeyTab(i){jTab=i;render()}
 function journeyMap(stops,km){
- const max=Math.max(1,...stops.map(x=>x.km)),here=routePoint(km/max);
- return `<svg class="jmap" viewBox="0 0 320 230" role="img" aria-label="Mapa cesty: ${num(km)} km z ${num(max)}">
-  <path class="jroad" d="${pathOf(ROUTE)}"/><path class="jdone" d="${pathOf(routeAt(km/max))}"/>
-  ${stops.map((x,i)=>{const [px,py]=routePoint(x.km/max),got=km>=x.km;return `<g class="jstop ${got?'got':''}"><circle cx="${px}" cy="${py}" r="9"/><text x="${px}" y="${py+3.5}">${i?i:'S'}</text><title>${esc(x.name)}, ${num(x.km)} km</title></g>`}).join('')}
-  <circle class="jhere" cx="${here[0]}" cy="${here[1]}" r="5"/></svg>`;
+ const pt=i=>[i%2?235:85,30+i*58],h=60+(stops.length-1)*58;
+ let road='',here=km<=stops[0].km?pt(0):pt(stops.length-1);
+ for(let i=1;i<stops.length;i++){
+  const [x1,y1]=pt(i-1),[x2,y2]=pt(i),d=`M${x1} ${y1}C${x1} ${y1+40} ${x2} ${y2-40} ${x2} ${y2}`;
+  const f=Math.min(1,Math.max(0,(km-stops[i-1].km)/(stops[i].km-stops[i-1].km)));
+  road+=`<path class="jroad" d="${d}"/>${f?`<path class="jdone" pathLength="100" stroke-dasharray="${f*100} 100" d="${d}"/>`:''}`;
+  if(f>0&&f<1){const u=1-f,c=(a,b,c2,e)=>u*u*u*a+3*u*u*f*b+3*u*f*f*c2+f*f*f*e;here=[c(x1,x1,x2,x2),c(y1,y1+40,y2-40,y2)]}
+ }
+ return `<svg class="jmap" viewBox="0 0 320 ${h}" role="img" aria-label="Mapa etapy, prejdených ${num(km)} km">${road}
+  ${stops.map((x,i)=>{const [px,py]=pt(i),left=i%2;return `<g class="${km>=x.km?'got':''}"><circle cx="${px}" cy="${py}" r="9"/><text x="${left?px-18:px+18}" y="${py+4}" text-anchor="${left?'end':'start'}">${esc(x.name)}</text></g>`}).join('')}
+  <circle class="jhere" cx="${here[0]}" cy="${here[1]}" r="7"/></svg>`;
 }
 async function journeyHtml(){
  const [j]=ok(await sb.from('journey').select()),stops=[...ok(await sb.from('journey_stops').select())].sort((a,b)=>a.km-b.km);
  if(!j||!stops.length)return '<h1>Rodinná cesta</h1>'+empty('Cesta sa ešte pripravuje.');
  const km=Number(ok(await sb.rpc('journey_km')))||0,by=ok(await sb.rpc('journey_members'))||[];
  const max=stops.at(-1).km,next=stops.find(x=>x.km>km),got=stops.filter(x=>x.km<=km&&x.km>0);
+ const stages=[...new Set(stops.map(stage))],tab=stages[jTab]??stage(next||stops.at(-1)),first=stops.findIndex(x=>stage(x)===tab);
+ const part=stops.filter(x=>stage(x)===tab),path=first?[stops[first-1],...part]:part;
  return `<h1>${esc(j.title)}</h1><div class="card"><b>${num(km)} km z ${num(max)}</b>${bar(km,max)}
-  <p class="mute">${next?`Ďalšia zastávka: ${esc(next.name)}, ešte ${num(Math.ceil((next.km-km)*10)/10)} km.${next.reward?' Odmena: '+esc(next.reward)+'.':''}`:'Cieľ je dosiahnutý, rodina to dala!'}</p>${journeyMap(stops,km)}</div>
-  <h2>Zastávky a odmeny</h2>${stops.map((x,i)=>`<div class="card stop ${km>=x.km?'got':''}"><div class="row"><b>${i?i:'Štart'}</b><span>${esc(x.name)}</span><span class="end mute">${num(x.km)} km</span></div>${x.reward?`<p>${km>=x.km&&x.km>0?'Odomknuté: ':'Odmena: '}${esc(x.reward)}</p>`:''}</div>`).join('')}
+  <p class="mute">${next?`Ďalšia zastávka: ${esc(next.name)}, ešte ${num(Math.ceil((next.km-km)*10)/10)} km.${next.reward?' Odmena: '+esc(next.reward)+'.':''}`:'Cieľ je dosiahnutý, rodina to dala!'}</p></div>
+  <div class="jtabs">${stages.map((n,i)=>`<button class="sm ${n===tab?'on':''}" onclick="journeyTab(${i})">${esc(n)}</button>`).join('')}</div><div class="card">${journeyMap(path,km)}</div>
+  <h2>Zastávky a odmeny</h2>${part.map((x,i)=>`<div class="card stop ${km>=x.km?'got':''}"><div class="row"><b>${x.km?first+i:'Štart'}</b><span>${esc(x.name)}</span><span class="end mute">${num(x.km)} km</span></div>${x.reward?`<p>${km>=x.km&&x.km>0?'Odomknuté: ':'Odmena: '}${esc(x.reward)}</p>`:''}</div>`).join('')}
   <h2>Kto koľko prispel</h2>${[...by].sort((a,b)=>Number(b.km)-Number(a.km)).map((r,i)=>`<div class="rank"><b>${i+1}.</b>${person(r.user_id)}<span class="end">${num(r.km)} km${km?', '+Math.round(Number(r.km)/km*100)+' %':''}</span>${Number(r.km)&&km?`<i style="max-width:${Number(r.km)/km*100}%"></i>`:''}</div>`).join('')||'<p class="mute">Zatiaľ nikto neprispel.</p>'}
   <p class="mute">Počítajú sa kilometre všetkých od ${dayText(j.started)}. Pri chôdzi bez zadaných km sa kroky prepočítavajú (1 km = 1 300 krokov). Vzdialenosti medzi mestami sú približné. ${got.length?`Odomknuté zastávky: ${got.length}.`:''}</p>
-  ${me.role==='admin'?`<details><summary>Upraviť odmeny (správca)</summary>${stops.filter(x=>x.km>0).map(x=>`<label class="mute">${esc(x.name)}, ${num(x.km)} km<input value="${esc(x.reward)}" maxlength="120" onchange="journeyReward(${x.id},this)"></label>`).join('')}</details>`:''}`;
+  ${me.role==='admin'?`<details><summary>Upraviť odmeny (správca)</summary>${part.filter(x=>x.km>0).map(x=>`<label class="mute">${esc(x.name)}, ${num(x.km)} km<input value="${esc(x.reward)}" maxlength="120" onchange="journeyReward(${x.id},this)"></label>`).join('')}</details>`:''}`;
 }
 async function journeyReward(id,el){ok(await sb.from('journey_stops').update({reward:el.value.trim()}).eq('id',id));say('Odmena uložená.')}

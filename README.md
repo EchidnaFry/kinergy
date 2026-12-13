@@ -9,7 +9,7 @@ Jedna inštalácia = jedna rodina. Žiadny build krok nie je nutný na vývoj; `
 2. Otvor `supabase/schema.sql` a **prepíš `ZMEN-MA-na-tajny-kod`** na vlastný tajný text (aspoň 12 znakov). Je to kód, ktorým sa zaregistruje prvý správca.
    (Ak ho zabudneš zmeniť, `008_fixes.sql` ho zmaže a nebudeš sa vedieť zaregistrovať. To je zámer, bezpečnejšie než verejný kód.)
 3. V **SQL Editore** spusti postupne, každý súbor **presne raz**, v tomto poradí:
-   `schema.sql`, potom všetky súbory `002_…` až `027_…` podľa čísla (aktuálne končia súborom `027_family.sql`).
+   `schema.sql`, potom všetky súbory `002_…` až `028_…` podľa čísla (aktuálne končia súborom `028_journey_world.sql`).
 4. Authentication > Providers > Email: nechaj zapnuté **Confirm email**.
 5. Authentication > URL Configuration: **Site URL** = adresa appky (lokálne `http://localhost:8000`, po nasadení tvoja doména). Pridaj ju aj do **Redirect URLs**.
 6. Authentication > SMTP: nastav vlastný SMTP. Vstavané posielanie e-mailov v Supabase je len na skúšanie a cudzím adresám nepošle, takže pozvaní členovia by nedostali potvrdzovací e-mail.
@@ -95,3 +95,4 @@ Na skutočnom mobile a Supabase projekte (toto automatické testy nepokryjú):
 - Migrácia `025_daily_levels.sql` (spusti raz po 024, pred nasadením appky) pridá do 30-dňovej výzvy úroveň Extrém a body podľa úrovne.
 - Migrácia `026_daily_10.sql` (spusti raz po 025) skráti výzvu na 10 dní.
 - Migrácia `027_family.sql` (spusti raz) zmení automatickú rodinnú výzvu: bez limitu, cieľ podľa počtu zapojených.
+- Migrácia `028_journey_world.sql` (spusti raz) predĺži rodinnú cestu do Tokia.

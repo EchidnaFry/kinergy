@@ -295,3 +295,10 @@ input[type=date]::-webkit-calendar-picker-indicator{opacity:.7}
 #gifp #gifq{margin:0 0 8px;flex:none}
 #gifr{flex:1;min-height:0;overflow-y:auto;columns:2;column-gap:6px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .cs{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.cs small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Jednotné karty výziev */
+a.card.hero.mountain{background:linear-gradient(90deg,rgb(var(--hr)) 40%,rgb(var(--hr) / 0) 85%),url(../img/ch-daily.svg) right center/auto 100% no-repeat,rgb(var(--hr))}
+a.card.hero.family{background:linear-gradient(90deg,rgb(var(--hr)) 40%,rgb(var(--hr) / 0) 85%),url(../img/ch-family.svg) right center/auto 100% no-repeat,rgb(var(--hr))}
+a.card.hero.runner{background:linear-gradient(90deg,rgb(var(--hr)) 40%,rgb(var(--hr) / 0) 85%),url(../img/ch-weekly.svg) right center/auto 100% no-repeat,rgb(var(--hr))}
+a.card.hero.journey{background:linear-gradient(90deg,rgb(var(--hr)) 40%,rgb(var(--hr) / 0) 85%),url(../img/ch-journey.svg) right center/auto 100% no-repeat,rgb(var(--hr))}
+a.card.hero.mountain h2,a.card.hero.mountain p,a.card.hero.family h2,a.card.hero.family p,a.card.hero.runner h2,a.card.hero.runner p,a.card.hero.journey h2,a.card.hero.journey p{max-width:62%}
+.jmap text{fill:var(--mute);font-size:12px;font-weight:700}.jmap .got text{fill:#fff}.jmap circle{fill:var(--card);stroke:var(--line);stroke-width:4}.jmap .got circle{fill:var(--go);stroke:var(--go)}.jmap circle.jhere{fill:#fff;stroke:var(--go);stroke-width:5}.jtabs{display:flex;gap:6px;overflow-x:auto;margin:10px 0}.jtabs button{width:auto;flex:none;margin:0}.jtabs button:not(.on){background:var(--card);color:#fff;border:1px solid var(--line)}
