@@ -1,4 +1,4 @@
-const UNITS={km:'km',workouts:'tréningov',steps:'krokov',minutes:'minút'};
+const UNITS={km:'km',workouts:'tréningov',steps:'krokov',minutes:'minút',days:'dní'};
 const bar=(v,max)=>`<div class="bar"><i style="width:${Math.min(100,v/max*100)}%"></i></div>`;
 
 async function challengesHtml(mode){
@@ -34,8 +34,8 @@ async function weeklyHtml(){
  const taskHtml=t?`<div class="card"><h2>${esc(t.title)}</h2><p class="mute">Rovnaká úloha pre celú rodinu. Kto ju splní prvý, získa 100 b., druhý 70 b., tretí 50 b., ďalší 30 b.</p>${task.map(r=>`<div class="row">${person(r.user_id)}<span class="end">${r.place?`${r.place}. v cieli, +${[100,70,50][r.place-1]||30} b.`:`${num(r.amount)} / ${num(r.goal)} ${UNITS[r.unit]}`}</span></div>${bar(Number(r.amount),r.goal)}`).join('')}</div>`:'';
  const past=ok(await sb.from('weekly_results').select().order('week',{ascending:false}).order('place').limit(500));
  const weeks=[...new Set(past.map(r=>r.week))];
- const place=r=>1+now.filter(x=>x.points>r.points).length;
- const line=(r,n,extra)=>`<div class="rank ${n<=3&&r.points>0?'top'+n:''}"><b>${n}.</b>${person(r.user_id)}<span class="end">${r.points} b., ${r.activities} akt. ${extra}</span></div>`;
+ const place=r=>r.points>0?1+now.indexOf(r):0;
+ const line=(r,n,extra)=>`<div class="rank ${n<=3&&r.points>0?'top'+n:''}"><b>${n>0?n+'.':'–'}</b>${person(r.user_id)}<span class="end">${r.points} b., ${r.activities} akt. ${extra}</span></div>`;
  const change=r=>{const old=past.find(x=>x.week===weeks[0]&&x.user_id===r.user_id);if(!old)return '';const d=old.place-place(r);return d>0?'+'+d:d<0?'−'+-d:'='};
  return `<h1>Weekly Challenge</h1><p class="mute">Kolo končí v nedeľu o 23:59. Aktivitu treba zapísať dovtedy.</p>${taskHtml}<h2>Body tento týždeň</h2>${now.map(r=>line(r,place(r),change(r))).join('')}
  <h2>História</h2>${weeks.map((w,i)=>{const res=past.filter(r=>r.week===w),win=res.filter(r=>r.place===1&&r.points>0);

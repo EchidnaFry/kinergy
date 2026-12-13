@@ -45,7 +45,7 @@ function auth(join){
 }
 // Údržbové RPC bežia naraz a najviac raz za minútu, aby nebrzdili každé prekliknutie.
 let kept=0;const pages=new Map(),KEEP=['home','feed','overview','board','me','ch'];
-const upkeep=async()=>{if(Date.now()-kept<60e3)return;kept=Date.now();try{ok(await sb.rpc('sync_badges'));await Promise.all([sb.rpc('auto_challenge'),sb.rpc('apply_penalties'),sb.rpc('weekly_report_notice')])}catch(e){kept=0;throw e}};
+const upkeep=async()=>{if(Date.now()-kept<60e3)return;kept=Date.now();try{ok(await sb.rpc('sync_badges'));await Promise.all([sb.rpc('auto_challenge'),sb.rpc('apply_penalties'),sb.rpc('apply_task_penalties'),sb.rpc('weekly_report_notice')])}catch(e){kept=0;throw e}};
 async function start(){
  const {data:{session}}=await sb.auth.getSession();
  if(!session)return auth();

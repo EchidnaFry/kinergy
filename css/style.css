@@ -35,9 +35,9 @@ nav svg{display:block;margin:auto;width:23px;height:23px;fill:none;stroke:curren
 [data-type=Gym] .f-km,[data-type=Other] .f-km,[data-type=Gym] .f-steps,[data-type=Other] .f-steps,[data-type=Cycling] .f-steps{display:none}
 .badges{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
 figure{margin:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 4px;border-radius:14px;background:var(--card);font-size:.78rem}
-figure small{color:var(--mute)}.medal{width:64px}.locked .medal{filter:grayscale(1);opacity:.3}
+figure small{color:var(--mute)}.medal{width:auto;height:76px}.locked .medal{filter:grayscale(1);opacity:.3}
 .unlock{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:#000c}
-.unlock>div{width:100%;max-width:300px;text-align:center}.unlock .medal{width:150px;animation:pop .8s cubic-bezier(.2,1.6,.4,1)}
+.unlock>div{width:100%;max-width:300px;text-align:center}.unlock .medal{width:auto;height:170px;animation:pop .8s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{from{transform:scale(0) rotate(-180deg)}}
 @media(prefers-reduced-motion:reduce){.unlock .medal{animation:none}}
 h2{font-size:1.15rem;margin:8px 0}.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;color:#fff;text-decoration:none}
@@ -162,3 +162,12 @@ button.sm.icon.end{margin-left:auto}
 input[type=checkbox]{width:auto;margin:12px 8px 0 0}summary{cursor:pointer;padding:12px 0;font-weight:700}
 @media(max-width:480px){.ptabs a{font-size:.82rem}}
 .ptabs a svg.i{width:24px;height:24px}
+
+/* 021: odznaky ako obrázky, koruna lídra, bannery výziev */
+figure:not(.locked) .medal.tier1{filter:drop-shadow(0 0 5px #cd8b5266)}
+figure:not(.locked) .medal.tier2{filter:drop-shadow(0 0 6px #c9d1d980)}
+figure:not(.locked) .medal.tier3{filter:drop-shadow(0 0 9px #f5c542aa)}
+.crown-img{height:26px;width:auto;margin-bottom:-4px;filter:drop-shadow(0 0 6px #f5c54299)}
+a.card.hero.family{background:linear-gradient(90deg,#06100c 40%,#06100c00 75%),url(../img/banner-family.webp) right center/auto 100% no-repeat,#06100c}
+a.card.hero.runner{background:linear-gradient(90deg,#06100c 40%,#06100c00 75%),url(../img/banner-weekly.webp) right center/auto 100% no-repeat,#06100c}
+a.card.hero.family h2,a.card.hero.family p,a.card.hero.runner h2,a.card.hero.runner p{max-width:60%}

@@ -7,18 +7,18 @@ const activityLine=a=>a?`<p><b class="pts">+${a.points} b.</b> ${TYPES[a.type]},
 
 async function boardHtml(){
  const rows=(await sb.rpc('apply_penalties'),ok(await sb.rpc('leaderboard',{period}))),max=Math.max(1,...rows.map(r=>r.points));
- const rank=r=>1+rows.filter(x=>x.points>r.points).length;
+ const rank=r=>r.points>0?1+rows.indexOf(r):0;
  const mine=rows.find(r=>r.user_id===me.id);
  const lost=(await sb.from('penalties').select().order('id',{ascending:false}).limit(10)).data||[];
- const medal=r=>r.points>0&&rank(r)<=3?'m'+rank(r):'';
+ const medal=r=>rank(r)&&rank(r)<=3?'m'+rank(r):'';
  return `<h1>Leaderboard</h1><div class="tabs">${[['week','Tento týždeň'],['month','Tento mesiac'],['all','Celkovo']].map(([k,l])=>`<button class="sm ${period===k?'on':''}" onclick="period='${k}';render()">${l}</button>`).join('')}</div>
- ${mine?`<p>Si na ${rank(mine)}. mieste, máš ${mine.points} bodov.</p>`:''}
- <div class="podium">${rows.slice(0,3).map(r=>`<a href="#u/${r.user_id}" class="${medal(r)}">${av(who(r.user_id),'big')}<b>${esc(who(r.user_id).name)}</b>${medal(r)?`<img class="medal-img" src="img/medal${rank(r)}.webp" alt="">`:''}<span>${rank(r)}. miesto</span><span>${r.points} b.</span></a>`).join('')}</div>
- ${rows.map(r=>`<div class="rank ${r.user_id===me.id?'mine':''}"><b>${rank(r)}.</b>${person(r.user_id)}<span class="end">${r.points} b.</span><i style="width:${Math.max(0,r.points)/max*100}%"></i></div>`).join('')}
+ ${mine?(rank(mine)?`<p>Si na ${rank(mine)}. mieste, máš ${mine.points} bodov.</p>`:`<p>Zatiaľ máš ${mine.points} bodov. Zapíš prvú aktivitu a vyraz do hry.</p>`):''}
+ <div class="podium">${rows.slice(0,3).map(r=>`<a href="#u/${r.user_id}" class="${medal(r)}">${rank(r)===1?'<img class="crown-img" src="img/crown.webp" alt="">':''}${av(who(r.user_id),'big')}<b>${esc(who(r.user_id).name)}</b>${medal(r)?`<img class="medal-img" src="img/medal${rank(r)}.webp" alt="">`:''}<span>${rank(r)?rank(r)+'. miesto':'bez bodov'}</span><span>${r.points} b.</span></a>`).join('')}</div>
+ ${rows.map(r=>`<div class="rank ${r.user_id===me.id?'mine':''}"><b>${rank(r)?rank(r)+'.':'–'}</b>${person(r.user_id)}<span class="end">${r.points} b.</span><i style="width:${Math.max(0,r.points)/max*100}%"></i></div>`).join('')}
  ${lost.length?`<details><summary>Strhnuté body</summary>${lost.map(x=>`<p class="mute">${esc(who(x.user_id).name)}: −${x.points} b., ${esc(x.reason)}</p>`).join('')}</details>`:''}
  <h2>Porovnanie tento týždeň</h2>${compareTable(await weekRows(monday(bday())))}<a class="btn alt" href="#report">Týždenné vyhodnotenie</a>
  ${await weightBoardHtml()}
- <details><summary>Ako sa počítajú body</summary><p class="mute">Gym 1 b./min (max 90). Beh 10 b./km (max 150). Chôdza 4 b./km alebo 3 b./1000 krokov (max 80). Bicykel 3 b./km (max 150). Turistika 0,4 b./min + 4 b./km (max 150). Ostatné 0,7 b./min (max 60). Za jeden deň najviac 200 bodov. Mínus 20 b., ak pri nesplnenej týždennej výzve nedáš svoj diel, alebo ak nedokončíš rozbehnutú 30-dňovú (najneskôr do 40 dní). Týždeň začína v pondelok.</p></details>`;
+ <details><summary>Ako sa počítajú body</summary><p class="mute">Gym 1 b./min (max 90). Beh 10 b./km (max 150). Chôdza 4 b./km alebo 3 b./1000 krokov (max 80). Bicykel 3 b./km (max 150). Turistika 0,4 b./min + 4 b./km (max 150). Ostatné 0,7 b./min (max 60). Za jeden deň najviac 200 bodov. Bonus: týždenná úloha 100/70/50/30 b. podľa poradia v cieli, splnená rodinná výzva 100/60/40 b. podľa príspevku. Mínus 20 b., ak pri nesplnenej rodinnej výzve nedáš svoj diel, alebo ak nedokončíš rozbehnutú 30-dňovú (najneskôr do 40 dní). Mínus 10 b. za nesplnenú týždennú úlohu (strhne sa o 2 týždne). Pri rovnakom počte bodov rozhoduje počet dní s aktivitou, potom počet minút. Týždeň začína v pondelok.</p></details>`;
 }
 
 const createTabs=on=>`<div class="tabs">${[['create','Príspevok'],['create/activity','Aktivita']].map(([k,l])=>`<button class="sm ${on===k?'on':''}" onclick="location.hash='${k}'">${l}</button>`).join('')}</div>`;

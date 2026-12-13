@@ -144,4 +144,34 @@ for(let i=0;i<5;i++)await db.query("insert into activities(author,type,day,minut
 const r=await as(A.id,"select * from weekly_status()");t('týždenná úloha: splnenie a poradie',!!k&&r.ok&&r.rows.some(x=>x.user_id===B.id&&Number(x.place)===1));
 t('rebríček s bonusmi sa načíta',(await as(A.id,"select * from leaderboard('week')")).ok);}
 
+
+// --- 021: poradie pri rovnosti bodov, zásobník týždenných úloh, trest za nesplnenú úlohu ---
+{await db.exec("delete from penalties; delete from weekly_wins; delete from activities");
+ await db.query("insert into activities(author,type,day,minutes,client_id) values($1,'Gym',today(),20,gen_random_uuid()),($1,'Gym',today()-1,20,gen_random_uuid()),($2,'Gym',today(),40,gen_random_uuid())",[A.id,B.id]);
+ let lb=(await as(A.id,"select * from leaderboard('all')")).rows;
+ t('021 rovnaké body: vpredu je ten, kto bol aktívny viac dní (Anna, 2 dni)',lb.length>=2&&Number(lb[0].points)===40&&Number(lb[1].points)===40&&lb[0].user_id===A.id&&lb[1].user_id===B.id,JSON.stringify(lb));
+ await db.exec("delete from activities");
+ await db.query("insert into activities(author,type,day,minutes,client_id) values($1,'Gym',today(),20,gen_random_uuid()),($1,'Gym',today()-1,20,gen_random_uuid()),($2,'Gym',today(),14,gen_random_uuid()),($2,'Gym',today()-1,13,gen_random_uuid()),($2,'Gym',today()-2,13,gen_random_uuid())",[A.id,B.id]);
+ lb=(await as(A.id,"select * from leaderboard('all')")).rows;
+ t('021 rovnaké body: Ben s 3 dňami predbehne Annu s 2 dňami',lb.length>=2&&Number(lb[0].points)===40&&Number(lb[1].points)===40&&lb[0].user_id===B.id&&lb[1].user_id===A.id,JSON.stringify(lb));
+ await db.exec("delete from activities");
+ lb=(await as(A.id,"select * from leaderboard('all')")).rows;
+ const names=(await db.query("select id,name from members")).rows,nm=Object.fromEntries(names.map(r=>[r.id,r.name.toLowerCase()]));
+ t('021 všetci s 0 bodmi: poradie je stabilné podľa mena',lb.every(r=>Number(r.points)===0)&&lb.every((r,i)=>!i||nm[lb[i-1].user_id]<=nm[r.user_id]),JSON.stringify(lb));
+ const pool=Number((await db.query("select count(*) c from weekly_task_pool")).rows[0].c);
+ const dis=(await db.query("select count(distinct t.title) c,count(*) n from generate_series(0,$1-1) g, lateral weekly_task(date '2026-12-14'+g*7) t",[pool])).rows[0];
+ t('021 týždenná úloha: zásobník '+pool+' úloh, v rade po sebe sa žiadna neopakuje',pool>=20&&Number(dis.c)===pool&&Number(dis.n)===pool,JSON.stringify(dis));
+ const old=(await db.query("select * from weekly_task(date '2026-12-07')")).rows;
+ t('021 týždeň pred nasadením ostáva podľa starého kolotoča (1 úloha)',old.length===1);
+ const tpl=Number((await db.query("select count(*) c from challenge_templates")).rows[0].c);
+ t('021 databáza rodinných výziev má aspoň 45 šablón',tpl>=45,String(tpl));
+ await db.exec("update members set joined=date '2026-01-01'");
+ await db.exec("create or replace function public.today() returns date language sql stable as $$ select date '2027-02-01' $$");
+ const conf=Number((await db.query("select count(*) c from members m join auth.users u on u.id=m.id where u.email_confirmed_at is not null")).rows[0].c);
+ const r1=await as(A.id,"select apply_task_penalties()");
+ const cnt=async()=>Number((await db.query("select count(*) c from penalties where reason like 'Nesplnená týždenná úloha%'")).rows[0].c);
+ t('021 trest za nesplnenú týždennú úlohu: 6 týždňov × každý člen, −10 b.',r1.ok&&(await cnt())===conf*6&&Number((await db.query("select distinct points p from penalties where reason like 'Nesplnená týždenná úloha%'")).rows[0].p)===10,r1.err||String(await cnt()));
+ await as(A.id,"select apply_task_penalties()");
+ t('021 trest sa neuplatní dvakrát',(await cnt())===conf*6);
+}
  console.log(res.join('\n'));console.log(`\nDB scenáre: ${pass} PASS / ${fail} FAIL`);process.exit(fail?1:0)})();
