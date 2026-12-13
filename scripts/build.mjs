@@ -45,6 +45,7 @@ else{
   if(/^sb_secret_/.test(key))bad('SUPABASE_ANON_KEY je TAJNÝ kľúč (sb_secret_). Do frontendu patrí iba verejný/publishable kľúč.');
   const jwt=key.split('.');if(jwt.length===3){try{const p=JSON.parse(Buffer.from(jwt[1],'base64url').toString());if(p.role==='service_role')bad('SUPABASE_ANON_KEY je kľúč service_role. Ten nikdy nepatrí do frontendu, použi anon/publishable kľúč.')}catch{}}
 }
+if(!vapid)(allowPlaceholder?warn:bad)('Chýba VAPID_PUBLIC: push notifikácie by v nasadenej appke NEFUNGOVALI. Nastav premennú VAPID_PUBLIC v hostingu (Netlify/Vercel > Environment variables) alebo ju pridaj do js/config.js.');
 if(vapid&&!/^[A-Za-z0-9_-]{80,100}$/.test(vapid))bad('VAPID_PUBLIC nevyzerá ako verejný VAPID kľúč (base64url, ~87 znakov).');
 
 const done=()=>{for(const w of warns)console.warn('VAROVANIE:',w);if(errors.length){for(const e of errors)console.error('CHYBA:',e);console.error(`\nBuild zlyhal (${errors.length} chýb).`);process.exit(1)}};
