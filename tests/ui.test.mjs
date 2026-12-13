@@ -65,7 +65,7 @@ async function boot(kind,opts={}){
   const dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8').replace(/<script[^>]*><\/script>/g,''),{url:'https://kinergy.test/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});
   const w=dom.window;w.matchMedia=()=>({matches:false});w.confirm=()=>true;w.supabase={createClient:()=>mockSb(D,log,opts)};
   const ctx=dom.getInternalVMContext();
-  const order=[...fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script src="(js\/[^"]+)"/g)].map(m=>m[1]);
+  const order=[...fs.readFileSync(path.join(root,'index.html'),'utf8').matchAll(/<script (?:defer )?src="(js\/[^"]+)"/g)].map(m=>m[1]);
   for(const f of order){let code=fs.readFileSync(path.join(root,f),'utf8');if(f==='js/config.js')code="const SUPABASE_URL='https://test.supabase.co';const SUPABASE_KEY='test-key';";
     try{new vm.Script(code,{filename:f}).runInContext(ctx)}catch(e){errs.push(`${f}: ${e.message}`)}}
   const ev=c=>vm.runInContext(c,ctx),sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -74,8 +74,8 @@ async function boot(kind,opts={}){
    async go(hash){w.location.hash=hash;await ev('render()');await sleep(15)}};
 }
 
-const ROUTES=[['home','Rodina tento týždeň'],['feed',''],['board','Leaderboard'],['ch','Challenges'],['ch/family','Family Challenge'],['ch/weekly','Weekly Challenge'],['create','Nový príspevok'],['create/activity','Nová aktivita'],
- ['chat','Family Chat'],['notif','Upozornenia'],['settings','Nastavenia'],['me','Upraviť profil'],['u/'+OT,'Ben'],['stats','Štatistiky'],['stats/'+OT,'Štatistiky'],['cal','Kalendár'],['cal/'+OT+'/'+iso().slice(0,7)+'/'+iso(),'Kalendár'],['post/1','']];
+const ROUTES=[['home',''],['overview','Rodina tento týždeň'],['feed',''],['board','Leaderboard'],['ch','Challenges'],['ch/family','Family Challenge'],['ch/weekly','Weekly Challenge'],['create','Nový príspevok'],['create/activity','Nová aktivita'],
+ ['chat','Rodinný chat'],['chat/f','Rodinný chat'],['notif','Upozornenia'],['settings','Nastavenia'],['me','Upraviť profil'],['u/'+OT,'Ben'],['stats','Štatistiky'],['stats/'+OT,'Štatistiky'],['cal','Kalendár'],['cal/'+OT+'/'+iso().slice(0,7)+'/'+iso(),'Kalendár'],['post/1','']];
 
 for(const kind of ['empty','full','evil']){
   const s=await boot(kind);
@@ -90,13 +90,13 @@ for(const kind of ['empty','full','evil']){
       t(`[evil] trasa #${h.length>30?h.slice(0,16)+'…':h}: žiadny spustiteľný payload (XSS)`,bad.length===0,bad.map(e=>e.outerHTML.slice(0,120)).join(' | '));
     }
   }
-  const nav=s.app().querySelectorAll('nav button').length;t(`[${kind}] navigácia má 6 položiek + zvonček + nastavenia`,nav===6&&!!s.app().querySelector('.top a[href="#notif"]')&&!!s.app().querySelector('.top a[href="#settings"]'),String(nav));
+  const nav=s.app().querySelectorAll('nav button').length;t(`[${kind}] navigácia má 5 položiek + zvonček + nastavenia`,nav===5&&!!s.app().querySelector('.top a[href="#notif"]')&&!!s.app().querySelector('.top a[href="#settings"]'),String(nav));
   if(kind==='empty'){
     await s.go('feed');t('[empty] feed ukáže prázdny stav s odkazom na aktivitu',/Zatiaľ tu nič nie je/.test(s.app().innerHTML)&&!!s.app().querySelector('a[href="#create"]'));
     await s.go('notif');t('[empty] upozornenia: prázdny stav',/Zatiaľ žiadne upozornenia/.test(s.app().innerHTML));
     await s.go('ch/family');t('[empty] výzvy: prázdny stav',/Zatiaľ žiadna výzva/.test(s.app().innerHTML));
-    await s.go('home');t('[empty] dashboard: prázdny stav',/Zatiaľ žiadna aktivita/.test(s.app().innerHTML));
-    await s.go('chat');t('[empty] chat: prázdny stav',/Zatiaľ žiadne správy/.test(s.app().innerHTML));
+    await s.go('overview');t('[empty] dashboard: prázdny stav',/Zatiaľ žiadna aktivita/.test(s.app().innerHTML));
+    await s.go('chat/f');t('[empty] chat: prázdny stav',/Zatiaľ žiadne správy/.test(s.app().innerHTML));
     await s.go('u/neexistuje');t('[empty] neplatný profil: zrozumiteľný stav, nie pád',/nenašiel/.test(s.app().innerHTML));
     await s.go('cal/zle/zlý-mesiac/zlý-deň');t('[empty] pokazená adresa kalendára nespadne',!/Nepodarilo sa načítať/.test(s.app().innerHTML));
   }
@@ -126,7 +126,7 @@ for(const kind of ['empty','full','evil']){
     s.log.length=0;await s.ev("createChallenge({preventDefault(){},target:document.querySelector('form[onsubmit^=createChallenge]')})");
     const ch=s.log.find(l=>l.table==='challenges'&&l.op==='insert');t('Family Challenge: insert výzvy',!!ch&&ch.args.title==='Nová'&&ch.args.unit==='km',JSON.stringify(ch));
     // chat
-    await s.go('chat');s.w.document.getElementById('text').value='Ahoj z testu';s.log.length=0;
+    await s.go('chat/f');s.w.document.getElementById('text').value='Ahoj z testu';s.log.length=0;
     await s.ev("send({preventDefault(){},target:document.getElementById('send')})");t('Chat: insert správy',s.log.some(l=>l.table==='messages'&&l.op==='insert'&&l.args.body==='Ahoj z testu'),JSON.stringify(s.log.slice(0,3)));
     s.log.length=0;await s.ev("react(1,'🔥')");t('Chat: reakcia',s.log.some(l=>l.table==='reactions'&&l.op==='insert'&&l.args.emoji==='🔥'));
     // notifikácie
@@ -140,7 +140,7 @@ for(const kind of ['empty','full','evil']){
     // realtime sa zapína presne raz
     t('Realtime sa pripojí po štarte (listen sa vola raz)',s.ev('listening')===true);
     // dashboard ukazuje dáta
-    await s.go('home');t('Dashboard: výzva, poradie a posledné dianie z dát',/Family World Tour/.test(s.app().innerHTML)&&/Ben/.test(s.app().innerHTML)&&/Anna/.test(s.app().innerHTML));
+    await s.go('overview');t('Dashboard: výzva, poradie a posledné dianie z dát',/Family World Tour/.test(s.app().innerHTML)&&/Ben/.test(s.app().innerHTML)&&/Anna/.test(s.app().innerHTML));
     await s.go('board');t('Leaderboard: poradie a vysvetlenie bodov',/1\. miesto/.test(s.app().innerHTML)&&/Ako sa počítajú body/.test(s.app().innerHTML));
     // offline
     s.w.dispatchEvent(new s.w.Event('offline'));Object.defineProperty(s.w.navigator,'onLine',{value:false,configurable:true});s.w.dispatchEvent(new s.w.Event('offline'));

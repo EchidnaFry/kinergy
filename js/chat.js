@@ -1,13 +1,16 @@
 const EMOJI=['👍','❤️','💪','🔥','😂','👏'];
+let peer=null,held=false,holdT;
+const hold=el=>{held=false;holdT=setTimeout(()=>{held=true;el.parentNode.classList.add('open');navigator.vibrate?.(15)},350)};
+const unhold=()=>clearTimeout(holdT);
+function tapMsg(el){if(!held)el.parentNode.classList.toggle('open');held=false}
 // v databáze ostávajú pôvodné hodnoty, zobrazujú sa slovom
-const REACT={'👍':'Super','❤️':'Ľúbim','💪':'Sila','🔥':'Pecka','😂':'Haha','👏':'Potlesk'};
 let msgs=[],oldest=0,replyTo=null,more=true,loadingOld=false,focusOn='',seq=0;
-const onChat=()=>location.hash==='#chat';
+const onChat=()=>location.hash.startsWith('#chat/');
 const nearBottom=el=>el.scrollHeight-el.scrollTop-el.clientHeight<80;
 
 async function share(type,id){
  if(!confirm('Poslať do rodinného chatu?'))return;
- ok(await sb.from('messages').insert({share_type:type,share_id:String(id)}));location.hash='chat';
+ ok(await sb.from('messages').insert({share_type:type,share_id:String(id)}));location.hash='chat/f';
 }
 function openShare(type,id){
  if(type==='post')return location.hash='post/'+id;
@@ -22,39 +25,49 @@ async function updateBadge(){
 }
 function listen(){
  if(listening)return;listening=true;
- let t;const changed=()=>{clearTimeout(t);t=setTimeout(()=>onChat()?loadChat():updateBadge(),200)};
+ let t;const changed=()=>{clearTimeout(t);t=setTimeout(()=>onChat()?loadChat():location.hash==='#chat'?render():updateBadge(),200)};
  sb.channel('family-chat').on('postgres_changes',{event:'*',schema:'public',table:'messages'},changed)
   .on('postgres_changes',{event:'*',schema:'public',table:'reactions'},changed).on('postgres_changes',{event:'*',schema:'public',table:'notifications'},()=>bellCount()).subscribe(s=>{if(s==='SUBSCRIBED')changed()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)changed()});
 }
-async function chatView(){
- app.innerHTML=`<div class="chat"><h1>Family Chat</h1><div id="list" aria-live="polite"></div><button id="newer" class="sm" hidden>↓ Nové správy</button>
- <div id="draft"></div><form id="send"><label class="clip" aria-label="Pridať fotku">${ico('camera')}<input id="photo" type="file" accept="image/*" hidden></label><textarea id="text" rows="1" maxlength="2000" placeholder="Správa"></textarea><button>Poslať</button></form></div>${navHtml('chat')}`;
+async function chatList(){
+ const unread=ok(await sb.rpc('unread_by_chat'))||[],row=(to,pic,name)=>{const n=unread.find(u=>u.chat===to)?.n;return `<a class="card row" href="#chat/${to}">${pic}<b>${name}</b>${n?`<em class="end pill">${n}</em>`:''}</a>`};
+ if(location.hash!=='#chat')return;
+ app.innerHTML=`<h1>Správy</h1>${row('f','<img class="av" src="icons/icon-192.png" alt="">','Rodinný chat')}${members.filter(m=>m.id!==me.id).map(m=>row(m.id,av(m),esc(m.name))).join('')}${navHtml('chat')}`;
+ updateBadge();
+}
+async function chatView(arg){
+ if(!arg)return chatList();
+ peer=members.some(m=>m.id===arg&&m.id!==me.id)?arg:null;
+ app.innerHTML=`<div class="chat"><h1><a href="#chat" aria-label="Späť">‹</a> ${peer?esc(who(peer).name):'Rodinný chat'}</h1><div id="list" aria-live="polite"></div><button id="newer" class="sm" hidden>↓ Nové správy</button>
+ <div id="draft"></div><form id="send">${peer?'':`<label class="clip" aria-label="Pridať fotku">${ico('camera')}<input id="photo" type="file" accept="image/*" hidden></label>`}<textarea id="text" rows="1" maxlength="2000" placeholder="Správa"></textarea><button>Poslať</button></form></div>${navHtml('chat')}`;
  msgs=[];oldest=0;more=true;replyTo=null;
  const list=$('list');
  list.onscroll=()=>{if(list.scrollTop<60)loadOlder();if(nearBottom(list)){$('newer').hidden=true;readAll()}};
  $('newer').onclick=()=>{list.scrollTop=list.scrollHeight};
- $('photo').onchange=drawDraft;$('send').onsubmit=send;
+ if($('photo'))$('photo').onchange=drawDraft;$('send').onsubmit=send;
  await loadChat();list.scrollTop=list.scrollHeight;updateBadge();
 }
 function drawDraft(){
- const f=$('photo').files[0];
+ const f=$('photo')?.files[0];
  $('draft').innerHTML=(replyTo?`<p class="quote">Odpoveď: ${esc(replyTo.body||'fotka')}</p>`:'')+(f?`<img src="${URL.createObjectURL(f)}" alt="Náhľad">`:'')+(replyTo||f?'<button class="sm" onclick="cancelDraft()">Zrušiť</button>':'');
 }
-function cancelDraft(){replyTo=null;$('photo').value='';drawDraft()}
+function cancelDraft(){replyTo=null;if($('photo'))$('photo').value='';drawDraft()}
 async function send(e){
  e.preventDefault();
- const body=$('text').value.trim(),f=$('photo').files[0],btn=e.target.querySelector('button');
+ const body=$('text').value.trim(),f=$('photo')?.files[0],btn=e.target.querySelector('button');
  if(!body&&!f)return;
  btn.disabled=true;
  try{
   const row={body,reply_to:replyTo?.id??null};
+  if(peer)row.recipient=peer;
   if(f)row.photo=await upload(f,1600);
   ok(await sb.from('messages').insert(row));
   $('text').value='';cancelDraft();await loadChat();$('list').scrollTop=$('list').scrollHeight;readAll();
  }finally{btn.disabled=false}
 }
-const query=()=>sb.from('messages').select('*,reactions(user_id,emoji)').order('id',{ascending:false});
+const query=()=>{const q=sb.from('messages').select('*,reactions(user_id,emoji)').order('id',{ascending:false});
+ return peer?q.or(`and(author.eq.${me.id},recipient.eq.${peer}),and(author.eq.${peer},recipient.eq.${me.id})`):q.is('recipient',null)};
 async function loadChat(){
  const n=++seq;
  const rows=ok(await(oldest?query().gte('id',oldest).limit(1000):query().limit(30)));
@@ -88,16 +101,16 @@ async function paint(rows){
   const d=new Date(m.created_at),label=d.toLocaleDateString('sk',{dateStyle:'full'}),mine=m.author===me.id,p=parents.find(x=>x.id===m.reply_to);
   const sep=label!==day?`<p class="sep">${day=label}</p>`:'';
   const counts=EMOJI.map(e=>[e,m.reactions.filter(r=>r.emoji===e)]).filter(([,r])=>r.length);
-  return `${sep}<div class="msg ${mine?'mine':''}" id="m${m.id}">${mine?'':av(who(m.author))}<div class="bubble" tabindex="0" onclick="this.parentNode.classList.toggle('open')">
+  return `${sep}<div class="msg ${mine?'mine':''}" id="m${m.id}">${mine?'':av(who(m.author))}<div class="bubble" tabindex="0" onclick="tapMsg(this)" onpointerdown="hold(this)" onpointerup="unhold()" onpointerleave="unhold()" onpointercancel="unhold()" oncontextmenu="return false">
   <small>${esc(who(m.author).name)} ${d.toLocaleTimeString('sk',{hour:'2-digit',minute:'2-digit'})}</small>
   ${m.deleted_at?'<i>Správa bola zmazaná</i>':`${p?`<p class="quote">${esc(who(p.author).name)}: ${esc(p.deleted_at?'zmazaná správa':p.body||'fotka')}</p>`:''}${m.photo?`<img src="${urls[m.photo]}" alt="Fotka v chate">`:''}${m.share_type?cards[m.share_type+m.share_id]||'<i>Obsah už nie je dostupný</i>':''}<p>${esc(m.body)}</p>`}
-  <div>${counts.map(([e,r])=>`<button class="sm ${r.some(x=>x.user_id===me.id)?'on':''}" onclick="event.stopPropagation();react(${m.id},'${e}')">${REACT[e]} ${r.length}</button>`).join('')}</div></div>
-  ${m.deleted_at?'':`<div class="actions">${EMOJI.map(e=>`<button class="sm" onclick="react(${m.id},'${e}')">${REACT[e]}</button>`).join('')}<button class="sm" onclick="reply(${m.id})">Odpovedať</button>${m.body?`<button class="sm" onclick="copyMsg(${m.id})">Kopírovať</button>`:''}${mine||me.role==='admin'?`<button class="sm" onclick="removeMsg(${m.id})">Zmazať</button>`:''}</div>`}</div>`}).join('')||empty('Zatiaľ žiadne správy. Napíš rodine prvú.');
+  <div>${counts.map(([e,r])=>`<button class="sm ${r.some(x=>x.user_id===me.id)?'on':''}" onclick="event.stopPropagation();react(${m.id},'${e}')">${e} ${r.length}</button>`).join('')}</div></div>
+  ${m.deleted_at?'':`<div class="actions">${EMOJI.map(e=>`<button class="sm" onclick="react(${m.id},'${e}')">${e}</button>`).join('')}<button class="sm" onclick="reply(${m.id})">Odpovedať</button>${m.body?`<button class="sm" onclick="copyMsg(${m.id})">Kopírovať</button>`:''}${mine||me.role==='admin'?`<button class="sm" onclick="removeMsg(${m.id})">Zmazať</button>`:''}</div>`}</div>`}).join('')||empty('Zatiaľ žiadne správy. Napíš prvú.');
  if(opened)$(opened)?.classList.add('open');
  const fresh=last&&rows.at(-1)?.id>last;
  if(bottom){list.scrollTop=list.scrollHeight;readAll()}else{list.scrollTop=top;if(fresh)$('newer').hidden=false;updateBadge()}
 }
-async function readAll(){const m=msgs.at(-1);if(!m||document.hidden||!onChat())return;ok(await sb.rpc('mark_read',{m:m.id}));updateBadge();bellCount()}
+async function readAll(){const m=msgs.at(-1);if(!m||document.hidden||!onChat())return;ok(await(peer?sb.rpc('mark_dm_read',{p:peer,m:m.id}):sb.rpc('mark_read',{m:m.id})));updateBadge();bellCount()}
 async function react(id,emoji){
  const had=msgs.find(m=>m.id===id).reactions.some(r=>r.user_id===me.id&&r.emoji===emoji),row={message_id:id,emoji};
  ok(await(had?sb.from('reactions').delete().match({...row,user_id:me.id}):sb.from('reactions').insert(row)));loadChat();

@@ -11,7 +11,7 @@ function chart(title,labels,values){
 }
 const lastDays=(rows,n,k,title)=>{const d=[...Array(n)].map((_,i)=>addDays(bday(),i-n+1));return chart(title,d.map(short),d.map(x=>total(rows.filter(r=>r.d===x),k)))};
 const lastWeeks=(rows,k,title)=>{const d=[...Array(8)].map((_,i)=>addDays(monday(bday()),(i-7)*7));return chart(title,d.map(short),d.map(x=>total(rows.filter(r=>r.d>=x&&r.d<addDays(x,7)),k)))};
-const homeTabs=on=>`<div class="tabs">${[['home','Prehľad'],['feed','Feed']].map(([k,l])=>`<button class="sm ${on===k?'on':''}" onclick="location.hash='${k}'">${l}</button>`).join('')}</div>`;
+const homeTabs=on=>`<div class="tabs">${[['home','Feed'],['overview','Prehľad']].map(([k,l])=>`<button class="sm ${on===k?'on':''}" onclick="location.hash='${k}'">${l}</button>`).join('')}</div>`;
 
 async function dashboardHtml(){
  await upkeep();

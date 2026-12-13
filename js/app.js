@@ -20,10 +20,10 @@ const logo='<div class="logo"><img src="icons/icon-192.png" alt="">KINERGY</div>
 const who=id=>members.find(m=>m.id===id)||{name:'?'};
 const av=(m,big='')=>urls[m.avatar]?`<img class="av ${big}" src="${urls[m.avatar]}" alt="">`:`<span class="av ${big}">${esc(m.name[0])}</span>`;
 const person=id=>`<a class="row" href="#u/${id}" style="color:#fff;text-decoration:none">${av(who(id))}<b>${esc(who(id).name)}</b></a>`;
-const ICONS={bell:'M6 9a6 6 0 0112 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4',gear:'M4 7h16M4 17h16M9 4v6M15 14v6',heart:'M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z',camera:'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 100-8 4 4 0 000 8z'};
+const ICONS={chat:'M4 4h16v12H9l-5 4z',bell:'M6 9a6 6 0 0112 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4',gear:'M4 7h16M4 17h16M9 4v6M15 14v6',heart:'M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z',camera:'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 100-8 4 4 0 000 8z'};
 const ico=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`;
 const CATS=['Gym','Running','Walking','Cycling','Hiking','Nutrition','Personal achievement','Other'];
-const NAV=[['home','Home','M3 11l9-8 9 8v10h-6v-6H9v6H3z'],['board','Rebríček','M4 21v-7h4v7M10 21V5h4v16M16 21v-11h4v11'],['ch','Challenges','M5 21V4h13l-3 4 3 4H5'],['create','Pridať','M12 5v14M5 12h14'],['chat','Chat','M4 4h16v12H9l-5 4z'],['me','Profile','M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0']];
+const NAV=[['home','Domov','M3 11l9-8 9 8v10h-6v-6H9v6H3z'],['board','Rebríček','M4 21v-7h4v7M10 21V5h4v16M16 21v-11h4v11'],['create','Pridať','M12 5v14M5 12h14'],['ch','Výzvy','M5 21V4h13l-3 4 3 4H5'],['me','Profil','M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0']];
 
 async function sign(paths){
  const p=paths.filter(x=>x&&!urls[x]);
@@ -44,7 +44,7 @@ function auth(join){
   history.replaceState(null,'',location.pathname);auth(false);say('Skontroluj e-mail a potvrď adresu, potom sa prihlás.')};
 }
 // Údržbové RPC bežia naraz a najviac raz za minútu, aby nebrzdili každé prekliknutie.
-let kept=0;const pages=new Map(),KEEP=['home','feed','board','me','ch'];
+let kept=0;const pages=new Map(),KEEP=['home','feed','overview','board','me','ch'];
 const upkeep=async()=>{if(Date.now()-kept<60e3)return;kept=Date.now();try{ok(await sb.rpc('sync_badges'));await Promise.all([sb.rpc('auto_challenge'),sb.rpc('apply_penalties')])}catch(e){kept=0;throw e}};
 async function start(){
  const {data:{session}}=await sb.auth.getSession();
@@ -54,8 +54,8 @@ async function start(){
  if(!me){await sb.auth.signOut();auth(false);return fail('Účet ešte nie je aktívny. Potvrď e-mail z odkazu, ktorý sme ti poslali, a prihlás sa znova.')}
  listen();render();
 }
-const navHtml=view=>{const on={feed:'home',post:'home',stats:'me',cal:'me',u:'me'}[view]||view;
- return `<div class="top"><a href="#notif" aria-label="Upozornenia">${ico('bell')}<em id="bell"></em></a><a href="#settings" aria-label="Nastavenia">${ico('gear')}</a></div><nav aria-label="Hlavná navigácia">${NAV.map(([k,l,d])=>`<button class="${k==='create'?'fab ':''}${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="location.hash='${k}'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${l}</span>${k==='chat'?'<em id="unread"></em>':''}</button>`).join('')}</nav>`};
+const navHtml=view=>{const on={feed:'home',overview:'home',post:'home',stats:'me',cal:'me',u:'me'}[view]||view;
+ return `<div class="top"><a href="#chat" aria-label="Správy">${ico('chat')}<em id="unread"></em></a><a href="#notif" aria-label="Upozornenia">${ico('bell')}<em id="bell"></em></a><a href="#settings" aria-label="Nastavenia">${ico('gear')}</a></div><nav aria-label="Hlavná navigácia">${NAV.map(([k,l,d])=>`<button class="${k==='create'?'fab ':''}${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="location.hash='${k}'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${l}</span></button>`).join('')}</nav>`};
 let rseq=0;
 async function render(){
  if(!me)return;
@@ -73,8 +73,8 @@ async function draw(n){
  await sign(members.map(m=>m.avatar));
  let h='';
  if(n!==rseq)return;
- if(view==='chat')return chatView();
- else if(view==='home')h=await dashboardHtml();
+ if(view==='chat')return chatView(arg);
+ else if(view==='overview')h=await dashboardHtml();
  else if(view==='stats')h=await statsHtmlPage(members.some(x=>x.id===arg)?arg:undefined);
  else if(view==='cal'){const [,u,m,d]=location.hash.slice(1).split('/'),id=members.some(x=>x.id===u)?u:undefined;
   h=await calendarHtml(id,/^\d{4}-(0[1-9]|1[0-2])$/.test(m)?m:undefined,/^\d{4}-\d{2}-\d{2}$/.test(d)?d:undefined)}
@@ -94,11 +94,14 @@ async function draw(n){
    const st=ok(await sb.rpc('leaderboard',{period:'all'})).find(r=>r.user_id===uid);
    h=`<header class="profile">${av(m,'big')}<div><h1>${esc(m.name)}</h1><p class="mute">@${esc(m.username)}</p><p class="mute">${n.length} príspevkov, ${st?st.points:0} bodov</p></div></header><p>${esc(m.bio)}</p>
    <div class="tabs">${uid===me.id?'<a class="btn" href="#settings">Upraviť profil</a>':''}<a class="btn alt" href="#stats/${uid}">Štatistiky</a><a class="btn alt" href="#cal/${uid}">Kalendár</a></div>`;
-  }else h=logo+(view==='feed'?homeTabs('feed'):'');
-  h+=posts.map(p=>{const liked=p.likes.some(l=>l.user_id===me.id);return `<article class="post">${person(p.author)}<span class="mute when">${p.category==='Other'?'':p.category+', '}${new Date(p.created_at).toLocaleString('sk')}</span>${activityLine(p.activities)}${p.photo?`<img loading="lazy" decoding="async" src="${urls[p.photo]}" alt="${esc(p.caption)}">`:''}
-   <div class="row"><button class="sm ${liked?'on':''}" onclick="like(${p.id},${liked})">${ico('heart')} ${p.likes.length}</button><button class="sm" onclick="share('post',${p.id})">Do chatu</button><span class="mute">${p.comments.length} komentárov</span>${p.author===me.id||me.role==='admin'?`<span class="end">${p.activity_id&&p.author===me.id&&p.activities?.source==='manual'?`<button class="sm" onclick="location.hash='create/${p.activity_id}'">Upraviť</button> `:''}<button class="sm" onclick="${p.activity_id?`removeActivity(${p.activity_id})`:`removePost(${p.id})`}">Zmazať</button></span>`:''}</div>
-   <p>${esc(p.caption)}</p>${p.comments.sort((a,b)=>a.id-b.id).map(c=>`<p><b>${esc(who(c.author).name)}</b> ${esc(c.body)}</p>`).join('')}
-   <input placeholder="Komentár a Enter" maxlength="500" onkeydown="if(event.key==='Enter')comment(${p.id},this)"></article>`}).join('')||empty('Zatiaľ tu nič nie je.','Pridať prvý príspevok','#create');
+  }else h=logo+(view==='home'||view==='feed'?homeTabs('home'):'');
+  h+=posts.map(p=>{const liked=p.likes.some(l=>l.user_id===me.id),mine=p.author===me.id;return `<article class="post"><div class="row">${person(p.author)}<details class="menu end"><summary aria-label="Možnosti príspevku">⋯</summary><div>
+   <button onclick="share('post',${p.id})">Poslať do chatu</button><button onclick="shareOut(${p.id})">Zdieľať</button>
+   ${mine&&p.activity_id&&p.activities?.source==='manual'?`<button onclick="location.hash='create/${p.activity_id}'">Upraviť</button>`:''}${mine||me.role==='admin'?`<button class="del" onclick="${p.activity_id?`removeActivity(${p.activity_id})`:`removePost(${p.id})`}">Zmazať</button>`:''}</div></details></div>
+   <span class="mute when">${p.category==='Other'?'':p.category+', '}${new Date(p.created_at).toLocaleString('sk')}</span>${activityLine(p.activities)}${p.photo?`<img loading="lazy" decoding="async" src="${urls[p.photo]}" alt="${esc(p.caption)}">`:''}
+   <p>${esc(p.caption)}</p><div class="row"><button class="sm ${liked?'on':''}" aria-label="Páči sa mi" onclick="like(${p.id},${liked})">${ico('heart')} ${p.likes.length}</button></div>
+   <details class="com" ${openCom.has(p.id)?'open':''} ontoggle="openCom[this.open?'add':'delete'](${p.id})"><summary class="mute">${p.comments.length?`Zobraziť komentáre (${p.comments.length})`:'Pridať komentár'}</summary>${p.comments.sort((a,b)=>a.id-b.id).map(c=>`<p><b>${esc(who(c.author).name)}</b> ${esc(c.body)}</p>`).join('')}
+   <input placeholder="Komentár a Enter" enterkeyhint="send" maxlength="500" onkeydown="if(event.key==='Enter')comment(${p.id},this)"></details></article>`}).join('')||empty('Zatiaľ tu nič nie je.','Pridať prvý príspevok','#create');
  }
  if(n!==rseq)return;
  app.innerHTML=h+navHtml(view);
@@ -120,6 +123,9 @@ async function postStatus(btn){
  btn.disabled=true;
  try{const photo=f?await upload(f,1280):null;ok(await sb.from('posts').insert({photo,category:'Other',caption}));say('Zverejnené.');location.hash='feed'}finally{btn.disabled=false}
 }
+const openCom=new Set();
+async function shareOut(id){const url=location.origin+location.pathname+'#post/'+id;
+ if(navigator.share)await navigator.share({title:'KINERGY',url}).catch(()=>{});else{await navigator.clipboard.writeText(url);say('Odkaz skopírovaný.')}}
 async function like(id,liked){ok(await(liked?sb.from('likes').delete().match({post_id:id,user_id:me.id}):sb.from('likes').insert({post_id:id})));render()}
 async function comment(id,el){const body=el.value.trim();if(!body)return;el.disabled=true;const r=await sb.from('comments').insert({post_id:id,body});el.disabled=false;ok(r);render()}
 async function removePost(id){

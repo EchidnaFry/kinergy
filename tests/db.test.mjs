@@ -36,6 +36,11 @@ const t=(name,cond,extra='')=>{(cond?pass++:fail++);res.push((cond?'PASS ':'FAIL
  t('nepotvrdený e-mail = žiadny prístup k dátam',(await as(C.id,"select * from members")).rows.length===0);
  await db.query("update auth.users set email_confirmed_at=now() where id=$1",[C.id]);
  t('po potvrdení e-mailu vidí členov',(await as(C.id,"select * from members")).rows.length===3);
+await as(A.id,"insert into messages(body,recipient) values('tajné',$1)",[B.id]);
+t('súkromnú správu vidí príjemca',(await as(B.id,"select 1 from messages where body='tajné'")).rows.length===1);
+t('súkromnú správu nevidí tretí člen',(await as(C.id,"select 1 from messages where body='tajné'")).rows.length===0);
+t('tretí člen nedostane upozornenie',(await as(C.id,"select 1 from notifications where title like 'Súkromná%'")).rows.length===0);
+await db.query("delete from messages where body='tajné'");await db.query("delete from notifications where category='chat'");
  // isolation: anon + stranger (authenticated, not a member)
  await db.query("alter table auth.users disable trigger on_signup");const S=(await db.query("insert into auth.users(email,email_confirmed_at) values('s@x.sk',now()) returning id")).rows[0].id;await db.query("alter table auth.users enable trigger on_signup");
  let leak=0;for(const tb of ['members','family','posts','comments','likes','activities','messages','challenges','participants','user_badges','notifications','weekly_results','invites']){

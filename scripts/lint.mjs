@@ -3,7 +3,7 @@
 import {ESLint} from 'eslint';import globals from 'globals';import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-const files=[...html.matchAll(/<script src="(js\/[^"]+)"/g)].map(m=>m[1]);
+const files=[...html.matchAll(/<script (?:defer )?src="(js\/[^"]+)"/g)].map(m=>m[1]);
 let code='',map=[];for(const f of files){const t=fs.readFileSync(path.join(root,f),'utf8');map.push([code.split('\n').length,f]);code+=t+'\n'}
 const eslint=new ESLint({overrideConfigFile:true,overrideConfig:[{files:['sw.js'],languageOptions:{globals:globals.serviceworker}},{
   files:['js/**/*.js','__bundle.js','sw.js'],languageOptions:{ecmaVersion:2023,sourceType:'script',globals:{...globals.browser,supabase:'readonly',VAPID_PUBLIC:'readonly'}},
