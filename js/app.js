@@ -20,7 +20,7 @@ const logo='<div class="logo"><img src="icons/icon-192.png" alt="">KINERGY</div>
 const who=id=>members.find(m=>m.id===id)||{name:'?'};
 const av=(m,big='')=>urls[m.avatar]?`<img class="av ${big}" src="${urls[m.avatar]}" alt="">`:`<span class="av ${big}">${esc(m.name[0])}</span>`;
 const person=id=>`<a class="row" href="#u/${id}" style="color:#fff;text-decoration:none">${av(who(id))}<b>${esc(who(id).name)}</b></a>`;
-const ICONS={people:'M9 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M7 20v-2a5 5 0 0 1 10 0v2M3 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0M2 19v-1a3 3 0 0 1 3-3M22 19v-1a3 3 0 0 0-3-3',chat:'M4 4h16v12H9l-5 4z',bell:'M6 9a6 6 0 0112 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4',gear:'M4 7h16M4 17h16M9 4v6M15 14v6',heart:'M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z',camera:'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 100-8 4 4 0 000 8z',check:'M5 12.5l4.5 4.5L19 7',checks:'M2 12.5l4.5 4.5L15 7.5M10 16.5l1 1L21 7'};
+const ICONS={wall:'M4 4h16v6H4zM4 14h16v6H4z',photos:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',stats:'M5 20v-8M12 20V4M19 20v-11',cal:'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',body:'M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4',habits:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M8 12l3 3 5-6',people:'M9 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M7 20v-2a5 5 0 0 1 10 0v2M3 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0M2 19v-1a3 3 0 0 1 3-3M22 19v-1a3 3 0 0 0-3-3',chat:'M4 4h16v12H9l-5 4z',bell:'M6 9a6 6 0 0112 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4',gear:'M4 7h16M4 17h16M9 4v6M15 14v6',heart:'M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z',camera:'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 100-8 4 4 0 000 8z',check:'M5 12.5l4.5 4.5L19 7',checks:'M2 12.5l4.5 4.5L15 7.5M10 16.5l1 1L21 7'};
 const ico=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`;
 const CATS=['Gym','Running','Walking','Cycling','Hiking','Nutrition','Personal achievement','Other'];
 const NAV=[['home','Domov','M3 11l9-8 9 8v10h-6v-6H9v6H3z'],['board','Rebríček','M4 21v-7h4v7M10 21V5h4v16M16 21v-11h4v11'],['create','Pridať','M12 5v14M5 12h14'],['ch','Výzvy','M5 21V4h13l-3 4 3 4H5'],['me','Profil','M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0']];
@@ -54,7 +54,7 @@ async function start(){
  if(!me){await sb.auth.signOut();auth(false);return fail('Účet ešte nie je aktívny. Potvrď e-mail z odkazu, ktorý sme ti poslali, a prihlás sa znova.')}
  listen();render();
 }
-const navHtml=view=>{const on={feed:'home',overview:'home',post:'home',stats:'me',cal:'me',body:'me',habits:'me',family:'home',report:'board',u:'me'}[view]||view;
+const navHtml=view=>{const on={feed:'home',overview:'home',post:'home',stats:'me',cal:'me',body:'me',wall:'me',habits:'me',family:'home',report:'board',u:'me'}[view]||view;
  const top=`<div class="top"><a href="#family" aria-label="Členovia rodiny">${ico('people')}</a><a href="#chat" aria-label="Správy">${ico('chat')}<em id="unread"></em></a><a href="#notif" aria-label="Upozornenia">${ico('bell')}<em id="bell"></em></a></div>`;
  return `${['home','feed'].includes(view)?top:''}<nav aria-label="Hlavná navigácia">${NAV.map(([k,l,d])=>`<button class="${k==='create'?'fab ':''}${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="location.hash='${k}'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${l}</span></button>`).join('')}</nav>`};
 let rseq=0;
@@ -95,8 +95,10 @@ async function draw(n){
   else{
   let q=sb.from('posts').select('*,activities(*),likes(user_id),comments(id,author,body)').order('created_at',{ascending:false}).limit(50);
   if(view==='post')q=q.eq('id',arg);
+  const wu=view==='wall'?(members.some(x=>x.id===arg)?arg:me.id):null;
+  if(wu)q=q.eq('author',wu);
   const posts=ok(await q);await sign(posts.map(p=>p.photo));
-  h=logo+(view==='home'||view==='feed'?homeTabs('home'):'')+(view==='post'?'<button class="sm back" onclick="history.length>1?history.back():location.hash=\'home\'">‹ Späť</button>':'');
+  h=(wu?await profileTop(wu,'wall'):logo)+(view==='home'||view==='feed'?homeTabs('home'):'')+(view==='post'?'<button class="sm back" onclick="history.length>1?history.back():location.hash=\'home\'">‹ Späť</button>':'');
   h+=posts.map(p=>{const liked=p.likes.some(l=>l.user_id===me.id),mine=p.author===me.id;return `<article class="post"><div class="row">${person(p.author)}<details class="menu end"><summary aria-label="Možnosti príspevku">⋯</summary><div>
    <button onclick="share('post',${p.id})">Poslať do chatu</button><button onclick="shareOut(${p.id})">Zdieľať</button>
    ${mine&&p.activity_id&&p.activities?.source==='manual'?`<button onclick="location.hash='create/${p.activity_id}'">Upraviť</button>`:''}${mine||me.role==='admin'?`<button class="del" onclick="${p.activity_id?`removeActivity(${p.activity_id})`:`removePost(${p.id})`}">Zmazať</button>`:''}</div></details></div>
@@ -118,7 +120,7 @@ async function profileTop(uid,on){
  ok(cnt);const st=ok(lb).find(r=>r.user_id===uid),mine=uid===me.id;
  return `<header class="profile">${av(m,'big')}<div><h1>${esc(m.name)}</h1><p class="mute">@${esc(m.username)}</p><p class="mute">${cnt.count||0} príspevkov, ${st?st.points:0} bodov</p></div>${mine?`<details class="menu end"><summary aria-label="Možnosti profilu">⋯</summary><div><button onclick="location.hash='settings'">Nastavenia</button></div></details>`:''}</header>
  ${m.bio?`<p>${esc(m.bio)}</p>`:''}${mine?'':`${cheerButtons(uid)}<a class="btn alt" href="#chat/${uid}">Napísať správu</a>`}
- <div class="ptabs" role="navigation" aria-label="Profil">${[['photos','Fotky',mine?'#me':'#u/'+uid],['stats','Štatistiky','#stats/'+uid],['cal','Kalendár','#cal/'+uid],['body','Telo','#body/'+uid],['habits','Návyky','#habits/'+uid]].map(([k,l,h])=>`<a href="${h}" class="${on===k?'on':''}" ${on===k?'aria-current="page"':''}>${l}</a>`).join('')}</div>`;
+ <div class="ptabs" role="navigation" aria-label="Profil">${[['photos','Fotky',mine?'#me':'#u/'+uid],['wall','Nástenka','#wall/'+uid],['stats','Štatistiky','#stats/'+uid],['cal','Kalendár','#cal/'+uid],['body','Telo','#body/'+uid],['habits','Návyky','#habits/'+uid]].map(([k,l,h])=>`<a href="${h}" class="${on===k?'on':''}" aria-label="${l}" title="${l}" ${on===k?'aria-current="page"':''}>${ico(k)}</a>`).join('')}</div>`;
 }
 async function photosHtml(uid){
  const ps=ok(await sb.from('posts').select('id,photo,caption,category,activities(type,minutes)').eq('author',uid).order('created_at',{ascending:false}).limit(120));
@@ -175,7 +177,7 @@ async function saveProfile(btn){
  finally{btn.disabled=false}
 }
 async function settingsHtml(){
- return `<h1>Nastavenia</h1><h2>Profil</h2><input id="nm" value="${esc(me.name)}" maxlength="40" aria-label="Meno" placeholder="Meno"><input id="un" value="${esc(me.username)}" aria-label="Používateľské meno" placeholder="Používateľské meno"><textarea id="bio" maxlength="200" placeholder="Bio" aria-label="Bio">${esc(me.bio)}</textarea>
+ return updateCard()+`<h1>Nastavenia</h1><h2>Profil</h2><input id="nm" value="${esc(me.name)}" maxlength="40" aria-label="Meno" placeholder="Meno"><input id="un" value="${esc(me.username)}" aria-label="Používateľské meno" placeholder="Používateľské meno"><textarea id="bio" maxlength="200" placeholder="Bio" aria-label="Bio">${esc(me.bio)}</textarea>
  <label class="mute">Profilová fotka<input id="ava" type="file" accept="image/*"></label><button onclick="saveProfile(this)">Uložiť profil</button>
  ${me.role==='admin'?'<h2>Pozvánky</h2><p class="mute">Odkaz platí 7 dní a pre jedného človeka.</p><button onclick="invite()">Vytvoriť pozvánku</button><input id="link" readonly placeholder="Tu sa zobrazí odkaz" aria-label="Odkaz na pozvánku">':''}
  <h2>Upozornenia</h2>${await notifSettingsHtml()}
@@ -210,4 +212,4 @@ const closePops=t=>{
 };
 document.addEventListener('click',e=>closePops(e.target));
 addEventListener('keydown',e=>{if(e.key==='Escape')closePops()});
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');watchUpdates()}
