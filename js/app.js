@@ -20,7 +20,7 @@ const logo='<div class="logo"><img src="icons/icon-192.png" alt="">KINERGY</div>
 const who=id=>members.find(m=>m.id===id)||{name:'?'};
 const av=(m,big='')=>urls[m.avatar]?`<img class="av ${big}" src="${urls[m.avatar]}" alt="">`:`<span class="av ${big}">${esc(m.name[0])}</span>`;
 const person=id=>`<a class="row" href="#u/${id}" style="color:#fff;text-decoration:none">${av(who(id))}<b>${esc(who(id).name)}</b></a>`;
-const ICONS={chat:'M4 4h16v12H9l-5 4z',bell:'M6 9a6 6 0 0112 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4',gear:'M4 7h16M4 17h16M9 4v6M15 14v6',heart:'M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z',camera:'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 100-8 4 4 0 000 8z',check:'M5 12.5l4.5 4.5L19 7',checks:'M2 12.5l4.5 4.5L15 7.5M10 16.5l1 1L21 7'};
+const ICONS={people:'M9 11a3 3 0 100-6 3 3 0 100 6M3 20c0-8 12-8 12 0M4 10a2 2 0 110-4M1 17c0-3 1-4 3-4M20 10a2 2 0 100-4M23 17c0-3-1-4-3-4',chat:'M4 4h16v12H9l-5 4z',bell:'M6 9a6 6 0 0112 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4',gear:'M4 7h16M4 17h16M9 4v6M15 14v6',heart:'M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z',camera:'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 100-8 4 4 0 000 8z',check:'M5 12.5l4.5 4.5L19 7',checks:'M2 12.5l4.5 4.5L15 7.5M10 16.5l1 1L21 7'};
 const ico=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`;
 const CATS=['Gym','Running','Walking','Cycling','Hiking','Nutrition','Personal achievement','Other'];
 const NAV=[['home','Domov','M3 11l9-8 9 8v10h-6v-6H9v6H3z'],['board','Rebríček','M4 21v-7h4v7M10 21V5h4v16M16 21v-11h4v11'],['create','Pridať','M12 5v14M5 12h14'],['ch','Výzvy','M5 21V4h13l-3 4 3 4H5'],['me','Profil','M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0']];
@@ -54,8 +54,8 @@ async function start(){
  if(!me){await sb.auth.signOut();auth(false);return fail('Účet ešte nie je aktívny. Potvrď e-mail z odkazu, ktorý sme ti poslali, a prihlás sa znova.')}
  listen();render();
 }
-const navHtml=view=>{const on={feed:'home',overview:'home',post:'home',stats:'me',cal:'me',body:'me',report:'board',u:'me'}[view]||view;
- const top=`<div class="top"><a href="#chat" aria-label="Správy">${ico('chat')}<em id="unread"></em></a><a href="#notif" aria-label="Upozornenia">${ico('bell')}<em id="bell"></em></a></div>`;
+const navHtml=view=>{const on={feed:'home',overview:'home',post:'home',stats:'me',cal:'me',body:'me',family:'home',report:'board',u:'me'}[view]||view;
+ const top=`<div class="top"><a href="#family" aria-label="Členovia rodiny">${ico('people')}</a><a href="#chat" aria-label="Správy">${ico('chat')}<em id="unread"></em></a><a href="#notif" aria-label="Upozornenia">${ico('bell')}<em id="bell"></em></a></div>`;
  return `${['home','feed'].includes(view)?top:''}<nav aria-label="Hlavná navigácia">${NAV.map(([k,l,d])=>`<button class="${k==='create'?'fab ':''}${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="location.hash='${k}'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${l}</span></button>`).join('')}</nav>`};
 let rseq=0;
 async function render(){
@@ -81,6 +81,7 @@ async function draw(n){
   h=await profileTop(id||me.id,'cal')+await calendarHtml(id,/^\d{4}-(0[1-9]|1[0-2])$/.test(m)?m:undefined,/^\d{4}-\d{2}-\d{2}$/.test(d)?d:undefined)}
  else if(view==='body'){const bu=members.some(x=>x.id===arg)?arg:me.id;h=await profileTop(bu,'body')+await bodyHtml(bu)}
  else if(view==='report')h=await reportHtml(arg);
+ else if(view==='family')h=`<h1>Rodina</h1>${members.map(m=>`<a class="card row" href="#${m.id===me.id?'me':'u/'+m.id}">${av(m,'big')}<div><b>${esc(m.name)}</b><br><span class="mute">@${esc(m.username)}</span></div></a>`).join('')}`;
  else if(view==='settings')h=await settingsHtml();
  else if(view==='notif')h=await notificationsHtml();
  else if(view==='ch')h=await challengesHtml(arg);
