@@ -35,6 +35,8 @@ async function bodyHtml(uid){
  if(ws.length>1)h+=lineChart('Vývoj váhy',ws);
  const list=Object.entries(PARTS).map(([k,l])=>{const s=series(k);return s.length?`<div class="row"><span>${l}</span><span class="end"><b>${dec(s[s.length-1])}</b> <span class="mute">${s.length>1?diff(s[s.length-1]-s[0]):''}</span></span></div>`:''}).join('');
  h+=list?`<h2>Miery v cm a zmena od začiatku</h2><div class="card">${list}</div>`:'<p class="mute">Zatiaľ žiadne merania.</p>';
+ const rest=p&&w?10*w+6.25*p.height-5*(year-p.birth_year)+(p.sex==='m'?5:-161):null;
+ h+=await foodHtml(uid,rest);
  if(!mine)return h;
  const num=(k,l,v,a='')=>`<label class="mute">${l}<input name="${k}" type="number" inputmode="decimal" step="0.1" value="${v??''}" ${a}></label>`;
  return h+`<p class="mute">Všetko na tejto záložke vidí celá rodina.</p>
@@ -94,4 +96,36 @@ async function reportHtml(arg){
  return `<h1>Vyhodnotenie týždňa</h1><p class="mute">${short(w)} až ${short(addDays(w,6))}</p>
  <div class="tabs"><a class="btn alt" href="#report/${addDays(w,-7)}">Predošlý</a>${w<monday(bday())?`<a class="btn alt" href="#report/${addDays(w,7)}">Ďalší</a>`:''}</div>
  ${best?`<div class="card">${best}</div>${compareTable(rows)}<h2>Minúty oproti minulému týždňu</h2><div class="card">${trend}</div>`:'<p class="mute">V tomto týždni zatiaľ nie sú žiadne aktivity.</p>'}`;
+}
+
+// Jedlo je dobrovoľné. Výdaj = BMR x 1,2 + kalórie z aktivít nad pokojový výdaj.
+async function foodHtml(uid,bmr){
+ const t=bday(),since=addDays(t,-6),mine=uid===me.id;
+ const [fd,ac]=await Promise.all([sb.from('food').select().eq('user_id',uid).gte('day',since).order('id'),sb.from('activities').select('day,minutes,kcal').eq('author',uid).gte('day',since)]);
+ const food=ok(fd)||[],acts=ok(ac)||[],sum=(r,k)=>r.reduce((a,x)=>a+Number(x[k]||0),0);
+ const days=[...new Set(food.map(f=>f.day))].sort().reverse().map(d=>{
+  const f=food.filter(x=>x.day===d),eaten=sum(f,'kcal');
+  const out=bmr?Math.round(bmr*1.2+acts.filter(a=>a.day===d&&a.kcal).reduce((s,a)=>s+Math.max(0,a.kcal-bmr*a.minutes/1440),0)):null;
+  return `<div class="card"><b>${d===t?'Dnes':short(d)}</b>
+   <div class="row"><span>Prijaté</span><b class="end">${dec(eaten)} kcal</b></div>
+   ${out?`<div class="row"><span>Spálené spolu, asi</span><b class="end">${dec(out)} kcal</b></div><div class="row"><span>Bilancia</span><b class="end">${diff(eaten-out)} kcal</b></div>`:''}
+   <p class="mute">Bielkoviny ${dec(sum(f,'protein'))} g, sacharidy ${dec(sum(f,'carbs'))} g, tuky ${dec(sum(f,'fat'))} g</p>
+   ${f.map(x=>`<div class="row"><span>${esc(x.name||'Jedlo')}, ${x.kcal} kcal</span>${mine?`<button class="sm end" onclick="removeFood(${x.id})">Zmazať</button>`:''}</div>`).join('')}</div>`}).join('');
+ const num=(k,l,a)=>`<label class="mute">${l}<input name="${k}" type="number" inputmode="decimal" min="0" ${a}></label>`;
+ return `<h2>Jedlo za 7 dní</h2>${days||'<p class="mute">Žiadny zápis. Je to dobrovoľné.</p>'}
+ ${days?'<p class="mute">Bilancia sedí len vtedy, keď je zapísaný celý deň. Mínus znamená, že výdaj bol vyšší ako príjem.</p>':''}
+ ${mine?`<details><summary>Pridať jedlo</summary><form onsubmit="saveFood(event)">
+ <label class="mute">Dátum<input name="day" type="date" value="${t}" max="${t}" required></label>
+ <label class="mute">Čo to bolo (nepovinné)<input name="name" maxlength="80"></label>
+ ${num('kcal','Kalórie (kcal)','required min="1" max="5000" step="1"')}${num('protein','Bielkoviny (g)','step="0.1" max="500"')}${num('carbs','Sacharidy (g)','step="0.1" max="900"')}${num('fat','Tuky (g)','step="0.1" max="500"')}<button>Uložiť jedlo</button></form></details>`:''}`;
+}
+async function saveFood(e){
+ e.preventDefault();
+ const d=Object.fromEntries([...new FormData(e.target)].filter(([,v])=>v!=='')),b=e.target.querySelector('button');
+ b.disabled=true;
+ try{ok(await sb.from('food').insert(d));say('Jedlo zapísané.');render()}finally{b.disabled=false}
+}
+async function removeFood(id){
+ if(!confirm('Zmazať tento zápis?'))return;
+ ok(await sb.from('food').delete().eq('id',id));render();
 }
