@@ -5,9 +5,11 @@ async function challengesHtml(mode){
  ok(await sb.rpc('sync_badges'));
  if(mode==='family')return familyHtml();
  if(mode==='weekly')return weeklyHtml();
- return `<h1>Challenges</h1><a class="card" href="#ch/family"><h2>Family Challenge</h2><p>Spoločný cieľ celej rodiny.</p></a><a class="card" href="#ch/weekly"><h2>Weekly Challenge</h2><p>Týždenný súboj o body, od pondelka do nedele.</p></a>`;
+ if(mode==='daily')return dailyHtml();
+ return `<h1>Challenges</h1><a class="card" href="#ch/daily"><h2>Moja 30-dňová výzva</h2><p>Každý deň malý krok. Vždy je pripravená nová.</p></a><a class="card" href="#ch/family"><h2>Family Challenge</h2><p>Spoločný cieľ celej rodiny.</p></a><a class="card" href="#ch/weekly"><h2>Weekly Challenge</h2><p>Týždenný súboj o body, od pondelka do nedele.</p></a>`;
 }
 async function familyHtml(){
+ await sb.rpc('auto_challenge');
  const list=ok(await sb.from('challenges').select('*,participants(*)').order('ends',{ascending:false}));
  const rows=ok(await sb.rpc('challenge_rows')),today=new Date().toLocaleDateString('sv',{timeZone:'Europe/Bratislava'});
  return `<h1>Family Challenge</h1>${list.map(c=>{
@@ -43,3 +45,20 @@ async function createChallenge(e){
  if(r.error)return fail(r.error.code==='23514'?'Skontroluj dátumy (najviac rok) a minimálny cieľ.':human(r.error));
  say('Výzva vytvorená. Nezabudni sa pripojiť.');render();
 }
+async function dailyHtml(){
+ ok(await sb.rpc('daily_ready'));
+ const c=ok(await sb.from('user_daily').select('*,daily_templates(*)').eq('user_id',me.id).eq('ended',false))?.[0];
+ if(!c?.daily_templates)return '<h1>30-dňová výzva</h1>'+empty('Výzvu sa nepodarilo pripraviť. Skús to znova.');
+ const t=c.daily_templates,today=new Date().toLocaleDateString('sv',{timeZone:'Europe/Bratislava'}),doneToday=c.last_done===today;
+ const amount=d=>Math.round((Number(t.base)+Number(t.step)*(d-1))*[0.6,1,1.5][(c.level||2)-1]);
+ const day=Math.min(30,c.done+(doneToday?0:1)),rest=day%7===0;
+ const swap='<button class="sm" onclick="dailySwap()" style="margin-top:14px">Chcem inú výzvu</button>';
+ if(!c.level)return `<h1>30-dňová výzva</h1><div class="card"><h2>${esc(t.title)}</h2><p class="mute">Vyber si úroveň. Ak niečo bolí, prestaň.</p>
+  ${['Ľahká','Stredná','Ťažká'].map((l,i)=>`<button onclick="dailyStart(${i+1})" style="margin-top:8px">${l}: od ${Math.round(t.base*[0.6,1,1.5][i])} ${t.unit}</button>`).join('')}</div>${swap}`;
+ return `<h1>30-dňová výzva</h1><div class="card"><h2>${esc(t.title)}</h2><p>Deň ${day} z 30: <b>${rest?'oddych':amount(day)+' '+t.unit}</b></p>
+  ${doneToday?'<p class="mute">Dnes splnené ✅ Ďalší deň sa odomkne zajtra.</p>':`<button onclick="dailyTick(this)">${rest?'Oddýchnuté':'Splnené'} ✅</button>`}</div>
+  <div class="cal">${[...Array(30)].map((_,i)=>`<a class="l${i<c.done?3:0}" title="${(i+1)%7?amount(i+1)+' '+t.unit:'oddych'}">${i+1}</a>`).join('')}</div>${swap}`;
+}
+async function dailyStart(lvl){ok(await sb.rpc('daily_start',{lvl}));render()}
+async function dailyTick(btn){btn.disabled=true;const r=await sb.rpc('daily_tick');btn.disabled=false;ok(r);say('Super, deň splnený!');render()}
+async function dailySwap(){if(!confirm('Zmeniť výzvu? Doterajší postup sa skončí.'))return;ok(await sb.rpc('daily_swap'));render()}

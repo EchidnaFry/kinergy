@@ -15,6 +15,7 @@ const homeTabs=on=>`<div class="tabs">${[['home','Prehľad'],['feed','Feed']].ma
 
 async function dashboardHtml(){
  ok(await sb.rpc('sync_badges'));
+ await sb.rpc('auto_challenge');
  const [all,board,ch,rows,posts,got]=await Promise.all([daily(),sb.rpc('leaderboard',{period:'week'}).then(ok),
   sb.from('challenges').select('*,participants(*)').gte('ends',bday()).lte('starts',bday()).order('ends').then(ok),sb.rpc('challenge_rows').then(ok),
   sb.from('posts').select('*,activities(*)').order('created_at',{ascending:false}).limit(6).then(ok),
