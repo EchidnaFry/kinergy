@@ -45,7 +45,7 @@ function auth(join){
 }
 // Údržbové RPC bežia naraz a najviac raz za minútu, aby nebrzdili každé prekliknutie.
 let kept=0;const pages=new Map(),KEEP=['home','feed','overview','board','me','ch'];
-const upkeep=async()=>{if(Date.now()-kept<60e3)return;kept=Date.now();try{ok(await sb.rpc('sync_badges'));await Promise.all([sb.rpc('auto_challenge'),sb.rpc('apply_penalties')])}catch(e){kept=0;throw e}};
+const upkeep=async()=>{if(Date.now()-kept<60e3)return;kept=Date.now();try{ok(await sb.rpc('sync_badges'));await Promise.all([sb.rpc('auto_challenge'),sb.rpc('apply_penalties'),sb.rpc('weekly_report_notice')])}catch(e){kept=0;throw e}};
 async function start(){
  const {data:{session}}=await sb.auth.getSession();
  if(!session)return auth();
@@ -54,7 +54,7 @@ async function start(){
  if(!me){await sb.auth.signOut();auth(false);return fail('Účet ešte nie je aktívny. Potvrď e-mail z odkazu, ktorý sme ti poslali, a prihlás sa znova.')}
  listen();render();
 }
-const navHtml=view=>{const on={feed:'home',overview:'home',post:'home',stats:'me',cal:'me',u:'me'}[view]||view;
+const navHtml=view=>{const on={feed:'home',overview:'home',post:'home',stats:'me',cal:'me',body:'me',report:'board',u:'me'}[view]||view;
  const top=`<div class="top"><a href="#chat" aria-label="Správy">${ico('chat')}<em id="unread"></em></a><a href="#notif" aria-label="Upozornenia">${ico('bell')}<em id="bell"></em></a></div>`;
  return `${['home','feed'].includes(view)?top:''}<nav aria-label="Hlavná navigácia">${NAV.map(([k,l,d])=>`<button class="${k==='create'?'fab ':''}${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="location.hash='${k}'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${l}</span></button>`).join('')}</nav>`};
 let rseq=0;
@@ -76,9 +76,11 @@ async function draw(n){
  if(n!==rseq)return;
  if(view==='chat')return chatView(arg);
  else if(view==='overview')h=await dashboardHtml();
- else if(view==='stats'){const su=members.some(x=>x.id===arg)?arg:me.id;h=await profileTop(su,'stats')+await statsHtmlPage(su)}
+ else if(view==='stats'){const su=members.some(x=>x.id===arg)?arg:me.id;h=await profileTop(su,'stats')+await statsHtmlPage(su)+await progressHtml(su)}
  else if(view==='cal'){const [,u,m,d]=location.hash.slice(1).split('/'),id=members.some(x=>x.id===u)?u:undefined;
   h=await profileTop(id||me.id,'cal')+await calendarHtml(id,/^\d{4}-(0[1-9]|1[0-2])$/.test(m)?m:undefined,/^\d{4}-\d{2}-\d{2}$/.test(d)?d:undefined)}
+ else if(view==='body'){const bu=members.some(x=>x.id===arg)?arg:me.id;h=await profileTop(bu,'body')+await bodyHtml(bu)}
+ else if(view==='report')h=await reportHtml(arg);
  else if(view==='settings')h=await settingsHtml();
  else if(view==='notif')h=await notificationsHtml();
  else if(view==='ch')h=await challengesHtml(arg);
@@ -114,7 +116,7 @@ async function profileTop(uid,on){
  ok(cnt);const st=ok(lb).find(r=>r.user_id===uid),mine=uid===me.id;
  return `<header class="profile">${av(m,'big')}<div><h1>${esc(m.name)}</h1><p class="mute">@${esc(m.username)}</p><p class="mute">${cnt.count||0} príspevkov, ${st?st.points:0} bodov</p></div>${mine?`<details class="menu end"><summary aria-label="Možnosti profilu">⋯</summary><div><button onclick="location.hash='settings'">Nastavenia</button></div></details>`:''}</header>
  ${m.bio?`<p>${esc(m.bio)}</p>`:''}${mine?'':`<a class="btn alt" href="#chat/${uid}">Napísať správu</a>`}
- <div class="ptabs" role="navigation" aria-label="Profil">${[['photos','Fotky',mine?'#me':'#u/'+uid],['stats','Štatistiky','#stats/'+uid],['cal','Kalendár','#cal/'+uid]].map(([k,l,h])=>`<a href="${h}" class="${on===k?'on':''}" ${on===k?'aria-current="page"':''}>${l}</a>`).join('')}</div>`;
+ <div class="ptabs" role="navigation" aria-label="Profil">${[['photos','Fotky',mine?'#me':'#u/'+uid],['stats','Štatistiky','#stats/'+uid],['cal','Kalendár','#cal/'+uid],['body','Telo','#body/'+uid]].map(([k,l,h])=>`<a href="${h}" class="${on===k?'on':''}" ${on===k?'aria-current="page"':''}>${l}</a>`).join('')}</div>`;
 }
 async function photosHtml(uid){
  const ps=ok(await sb.from('posts').select('id,photo,caption,category,activities(type,minutes)').eq('author',uid).order('created_at',{ascending:false}).limit(120));

@@ -23,12 +23,28 @@ function focusShared(){
 async function updateBadge(){
  const n=ok(await sb.rpc('unread_count')),el=$('unread');if(el)el.textContent=n?Math.min(n,99):'';
 }
+// Feed: iného člena rodiny príspevok/lajk/komentár/aktivita prekreslí stránku samé,
+// pokiaľ práve niekto nič nepíše (vtedy sa prekreslenie len odloží, nech neprepíše rozpísaný text).
+let feedPending=false,typingEl=null;
+const onFeed=()=>['home','feed','overview'].includes((location.hash.slice(1)||'home').split('/')[0]);
+const liveRefresh=async()=>{const y=scrollY;await render();scrollTo(0,y)};
 function listen(){
  if(listening)return;listening=true;
  let t;const changed=()=>{clearTimeout(t);t=setTimeout(()=>onChat()?loadChat():location.hash==='#chat'?render():updateBadge(),200)};
+ let tf;const feedChanged=()=>{clearTimeout(tf);tf=setTimeout(()=>{
+  pages.delete('#home');pages.delete('#feed');pages.delete('#overview');
+  if(!onFeed())return;
+  const ae=document.activeElement,typing=ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA')&&ae.value;
+  if(typing){feedPending=true;typingEl=ae}else liveRefresh();
+ },400)};
  sb.channel('family-chat').on('postgres_changes',{event:'*',schema:'public',table:'messages'},changed)
-  .on('postgres_changes',{event:'*',schema:'public',table:'reactions'},changed).on('postgres_changes',{event:'*',schema:'public',table:'notifications'},()=>bellCount()).subscribe(s=>{if(s==='SUBSCRIBED')changed()});
+  .on('postgres_changes',{event:'*',schema:'public',table:'reactions'},changed).on('postgres_changes',{event:'*',schema:'public',table:'notifications'},()=>bellCount())
+  .on('postgres_changes',{event:'*',schema:'public',table:'posts'},feedChanged).on('postgres_changes',{event:'*',schema:'public',table:'likes'},feedChanged)
+  .on('postgres_changes',{event:'*',schema:'public',table:'comments'},feedChanged).on('postgres_changes',{event:'*',schema:'public',table:'activities'},feedChanged)
+  .subscribe(s=>{if(s==='SUBSCRIBED')changed()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)changed()});
+ // Keď dopíše/odíde z poľa, odložené prekreslenie sa doženie.
+ document.addEventListener('focusout',e=>{if(feedPending&&e.target===typingEl){feedPending=false;typingEl=null;if(onFeed())liveRefresh()}},true);
 }
 async function chatList(){
  const unread=ok(await sb.rpc('unread_by_chat'))||[],row=(to,pic,name)=>{const n=unread.find(u=>u.chat===to)?.n;return `<a class="card row" href="#chat/${to}">${pic}<b>${name}</b>${n?`<em class="end pill">${n}</em>`:''}</a>`};

@@ -3,7 +3,7 @@ const TYPES={Gym:'Gym / Posilňovanie',Running:'Beh',Walking:'Chôdza',Cycling:'
 let period='week';
 const num=n=>Number(n).toLocaleString('sk',{maximumFractionDigits:1});
 const statsHtml=s=>`<div class="stats">${[[s.points,'bodov'],[s.activities,'aktivít'],[s.minutes,'minút'],[s.km,'km'],[s.steps,'krokov']].map(([v,l])=>`<span><b>${num(v)}</b>${l}</span>`).join('')}</div>`;
-const activityLine=a=>a?`<p><b class="pts">+${a.points} b.</b> ${TYPES[a.type]}, ${a.minutes} min${+a.km?', '+num(a.km)+' km':''}${a.steps?', '+num(a.steps)+' krokov':''}, ${new Date(a.day).toLocaleDateString('sk')}${a.start_time?' o '+a.start_time.slice(0,5):''} <span class="mute">(${SOURCES[a.source]})</span></p>`:'';
+const activityLine=a=>a?`<p><b class="pts">+${a.points} b.</b> ${TYPES[a.type]}, ${a.minutes} min${+a.km?', '+num(a.km)+' km':''}${a.steps?', '+num(a.steps)+' krokov':''}${a.kcal?', asi '+a.kcal+' kcal':''}, ${new Date(a.day).toLocaleDateString('sk')}${a.start_time?' o '+a.start_time.slice(0,5):''} <span class="mute">(${SOURCES[a.source]})</span></p>`:'';
 
 async function boardHtml(){
  const rows=(await sb.rpc('apply_penalties'),ok(await sb.rpc('leaderboard',{period}))),max=Math.max(1,...rows.map(r=>r.points));
@@ -16,6 +16,8 @@ async function boardHtml(){
  <div class="podium">${rows.slice(0,3).map(r=>`<a href="#u/${r.user_id}" class="${medal(r)}">${av(who(r.user_id),'big')}<b>${esc(who(r.user_id).name)}</b>${medal(r)?`<img class="medal-img" src="img/medal${rank(r)}.webp" alt="">`:''}<span>${rank(r)}. miesto</span><span>${r.points} b.</span></a>`).join('')}</div>
  ${rows.map(r=>`<div class="rank ${r.user_id===me.id?'mine':''}"><b>${rank(r)}.</b>${person(r.user_id)}<span class="end">${r.points} b.</span><i style="width:${Math.max(0,r.points)/max*100}%"></i></div>`).join('')}
  ${lost.length?`<details><summary>Strhnuté body</summary>${lost.map(x=>`<p class="mute">${esc(who(x.user_id).name)}: −${x.points} b., ${esc(x.reason)}</p>`).join('')}</details>`:''}
+ <h2>Porovnanie tento týždeň</h2>${compareTable(await weekRows(monday(bday())))}<a class="btn alt" href="#report">Týždenné vyhodnotenie</a>
+ ${await weightBoardHtml()}
  <details><summary>Ako sa počítajú body</summary><p class="mute">Gym 1 b./min (max 90). Beh 10 b./km (max 150). Chôdza 4 b./km alebo 3 b./1000 krokov (max 80). Bicykel 3 b./km (max 150). Turistika 0,4 b./min + 4 b./km (max 150). Ostatné 0,7 b./min (max 60). Za jeden deň najviac 200 bodov. Mínus 20 b., ak pri nesplnenej týždennej výzve nedáš svoj diel, alebo ak nedokončíš rozbehnutú 30-dňovú (najneskôr do 40 dní). Týždeň začína v pondelok.</p></details>`;
 }
 
@@ -31,7 +33,7 @@ async function createHtml(arg){
  <div class="chips">${Object.entries(TYPES).map(([k,l])=>`<label><input type="radio" name="type" value="${k}" ${type===k?'checked':''} onchange="this.form.dataset.type=this.value"><span>${l}</span></label>`).join('')}</div>
  <div class="two"><label class="mute">Dátum<input name="day" type="date" value="${a?a.day:iso(now)}" ${a?'':`min="${iso(min)}"`} max="${iso(now)}" required></label>
  <label class="mute">Začiatok<input name="start_time" type="time" value="${a?(a.start_time||'').slice(0,5):hm}" ${a&&!a.start_time?'':'required'}></label></div>
- ${field('minutes','Trvanie (min)',a?.minutes)}<div class="f-km">${field('km','Vzdialenosť (km)',a?.km,0.01)}</div><div class="f-steps">${field('steps','Kroky',a?.steps)}</div>
+ ${field('minutes','Trvanie (min)',a?.minutes)}<label class="mute">Intenzita<select name="intensity">${[['light','Ľahká'],['medium','Stredná'],['hard','Intenzívna']].map(([k,l])=>`<option value="${k}" ${(a?.intensity||'medium')===k?'selected':''}>${l}</option>`).join('')}</select></label><div class="f-km">${field('km','Vzdialenosť (km)',a?.km,0.01)}</div><div class="f-steps">${field('steps','Kroky',a?.steps)}</div>
  <textarea name="note" maxlength="2000" placeholder="Poznámka (nepovinná)">${esc(a?.note)}</textarea>
  <label class="mute">Fotka (nepovinná)<input name="file" type="file" accept="image/*"></label>
  <input type="hidden" name="client_id" value="${crypto.randomUUID()}"><button>Uložiť aktivitu</button></form>`;

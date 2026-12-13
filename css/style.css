@@ -159,3 +159,4 @@ button.sm.icon svg.i{width:20px;height:20px;vertical-align:0}
 .photos a.txt{display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;font-size:.78rem;line-height:1.25;color:#fff;text-decoration:none;overflow-wrap:anywhere;border:1px solid var(--edge);background:linear-gradient(160deg,#12221c,#09110e)}
 button.sm.back{margin:4px 0 10px}
 button.sm.icon.end{margin-left:auto}
+input[type=checkbox]{width:auto;margin:12px 8px 0 0}summary{cursor:pointer;padding:12px 0;font-weight:700}
