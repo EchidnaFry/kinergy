@@ -1,4 +1,4 @@
-const CATEGORIES={likes:'Liky',comments:'Komentáre',reactions:'Reakcie v chate',chat:'Správy v chate',challenges:'Family Challenge',weekly:'Víťaz a vyhodnotenie týždňa',achievements:'Odznaky'};
+const CATEGORIES={likes:'Liky',comments:'Komentáre',reactions:'Reakcie v chate',chat:'Správy v chate',challenges:'Family Challenge',weekly:'Víťaz a vyhodnotenie týždňa',achievements:'Odznaky',cheer:'Povzbudenia',reminder:'Večerná pripomienka'};
 const canPush=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&typeof VAPID_PUBLIC==='string'&&VAPID_PUBLIC.length>20;
 const b64=s=>Uint8Array.from(atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 async function currentSub(){return canPush()?(await navigator.serviceWorker.ready).pushManager.getSubscription():null}
