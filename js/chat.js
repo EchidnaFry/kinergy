@@ -57,12 +57,12 @@ async function chatView(arg){
  peer=members.some(m=>m.id===arg&&m.id!==me.id)?arg:null;
  app.innerHTML=`<div class="chat"><h1><a href="#chat" aria-label="Späť">‹</a> ${peer?esc(who(peer).name):'Rodinný chat'}</h1><div id="list" aria-live="polite"></div><button id="newer" class="sm" hidden>↓ Nové správy</button>
  <div id="gifp" hidden><input id="gifq" type="search" placeholder="Hľadaj GIF (napr. bravo, tanec)" aria-label="Hľadať GIF" oninput="gifTyped()" autocomplete="off"><div id="gifr"></div><p class="mute gifby">Powered by GIPHY</p></div>
- <div id="draft"></div><form id="send">${peer?'':`<label class="clip" aria-label="Pridať fotku">${ico('camera')}<input id="photo" type="file" accept="image/*" hidden></label>`}${gifOn()?`<button type="button" class="gifbtn" onclick="gifOpen()" aria-label="Poslať GIF">GIF</button>`:''}<textarea id="text" rows="1" maxlength="2000" placeholder="Správa"></textarea><button>Poslať</button></form></div>${navHtml('chat')}`;
+ <div id="draft"></div><form id="send">${plusHtml()}<textarea id="text" rows="1" maxlength="2000" placeholder="Správa"></textarea><button>Poslať</button></form></div>${navHtml('chat')}`;
  msgs=[];oldest=0;more=true;replyTo=null;
  const list=$('list');
  list.onscroll=()=>{if(list.scrollTop<60)loadOlder();if(nearBottom(list)){$('newer').hidden=true;readAll()}};
  $('newer').onclick=()=>{list.scrollTop=list.scrollHeight};
- if($('photo'))$('photo').onchange=drawDraft;$('send').onsubmit=send;
+ if($('photo'))$('photo').onchange=ev=>{plusClose();drawDraft(ev)};$('send').onsubmit=send;
  await loadChat();list.scrollTop=list.scrollHeight;updateBadge();
 }
 function drawDraft(){
@@ -75,6 +75,18 @@ const GIF_RE=/^\[gif\](https:\/\/(?:media[0-9]*|i)\.giphy\.com\/[A-Za-z0-9_\-=.\
 const gifOf=b=>GIF_RE.exec(b||'')?.[1]||null;
 const msgText=b=>gifOf(b)?'GIF':b;
 const gifOn=()=>typeof GIPHY_KEY==='string'&&GIPHY_KEY.length>10;
+// Tlačidlo "+" vedľa správy (ako na Messengeri): fotka alebo GIF
+function plusHtml(){
+ const photo=!peer,gif=gifOn();
+ const ph=`<label class="pm" aria-label="Pridať fotku">${ico('camera')}<span>Fotka</span><input id="photo" type="file" accept="image/*" hidden></label>`;
+ if(photo&&gif)return `<div class="plusw"><button type="button" class="plusbtn" onclick="plusToggle()" aria-label="Pridať fotku alebo GIF" aria-expanded="false">+</button><div id="plusm" hidden>${ph}<button type="button" class="pm" onclick="plusClose();gifOpen()"><b>GIF</b><span>GIF</span></button></div></div>`;
+ if(gif)return `<div class="plusw"><button type="button" class="plusbtn" onclick="gifOpen()" aria-label="Poslať GIF">+</button></div>`;
+ if(photo)return `<label class="clip" aria-label="Pridať fotku">${ico('camera')}<input id="photo" type="file" accept="image/*" hidden></label>`;
+ return '';
+}
+function plusToggle(){const m=$('plusm');if(!m)return;m.hidden=!m.hidden;document.querySelector('.plusbtn')?.setAttribute('aria-expanded',String(!m.hidden))}
+function plusClose(){const m=$('plusm');if(m)m.hidden=true;document.querySelector('.plusbtn')?.setAttribute('aria-expanded','false')}
+document.addEventListener('click',e=>{if(!e.target.closest('.plusw'))plusClose()});
 let gifTimer=0;
 function gifOpen(){const p=$('gifp');if(!p)return;p.hidden=!p.hidden;if(!p.hidden){$('gifq').value='';gifLoad('');$('gifq').focus()}}
 function gifTyped(){clearTimeout(gifTimer);gifTimer=setTimeout(()=>gifLoad($('gifq').value.trim()),400)}
