@@ -139,4 +139,9 @@ await db.query("delete from messages where body='tajné'");await db.query("delet
  t('upozornenie "Víťaz týždňa" vzniklo pre členov',(await as(B.id,"select 1 from notifications where category='weekly'")).rows.length>=1);
  t('badge Weekly Champion pre Annu',(await as(A.id,"select 1 from user_badges where code='wc'")).rows.length===1);
 
+{const k=(await db.query("select t.* from weekly_task(date_trunc('week',today())::date) t")).rows[0];
+for(let i=0;i<5;i++)await db.query("insert into activities(author,type,day,minutes,km,steps,client_id) values($1,'Running',today(),$2,10,9000,gen_random_uuid())",[B.id,50+i]);
+const r=await as(A.id,"select * from weekly_status()");t('týždenná úloha: splnenie a poradie',!!k&&r.ok&&r.rows.some(x=>x.user_id===B.id&&Number(x.place)===1));
+t('rebríček s bonusmi sa načíta',(await as(A.id,"select * from leaderboard('week')")).ok);}
+
  console.log(res.join('\n'));console.log(`\nDB scenáre: ${pass} PASS / ${fail} FAIL`);process.exit(fail?1:0)})();

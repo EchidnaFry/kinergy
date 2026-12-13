@@ -55,7 +55,8 @@ async function start(){
  listen();render();
 }
 const navHtml=view=>{const on={feed:'home',overview:'home',post:'home',stats:'me',cal:'me',u:'me'}[view]||view;
- return `<div class="top"><a href="#chat" aria-label="Správy">${ico('chat')}<em id="unread"></em></a><a href="#notif" aria-label="Upozornenia">${ico('bell')}<em id="bell"></em></a><a href="#settings" aria-label="Nastavenia">${ico('gear')}</a></div><nav aria-label="Hlavná navigácia">${NAV.map(([k,l,d])=>`<button class="${k==='create'?'fab ':''}${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="location.hash='${k}'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${l}</span></button>`).join('')}</nav>`};
+ const top=`<div class="top"><a href="#chat" aria-label="Správy">${ico('chat')}<em id="unread"></em></a><a href="#notif" aria-label="Upozornenia">${ico('bell')}<em id="bell"></em></a><a href="#settings" aria-label="Nastavenia">${ico('gear')}</a></div>`;
+ return `${['home','feed','overview'].includes(view)?top:''}<nav aria-label="Hlavná navigácia">${NAV.map(([k,l,d])=>`<button class="${k==='create'?'fab ':''}${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="location.hash='${k}'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${l}</span></button>`).join('')}</nav>`};
 let rseq=0;
 async function render(){
  if(!me)return;

@@ -18,7 +18,8 @@ async function familyHtml(){
   return `<section id="c${c.id}" class="card ${total>=c.goal?'won':''}"><h2>${esc(c.title)}</h2><p>${esc(c.description)}</p>
   <b>${num(total)} / ${num(c.goal)} ${UNITS[c.unit]}</b>${bar(total,c.goal)}
   <p class="mute">${dayText(c.starts)} až ${dayText(c.ends)}${total>=c.goal?'. Cieľ splnený, rodina to dala! <img class="mini" src="img/trophy.webp" alt="">':open?'':'. Ukončená.'}</p>
-  ${c.participants.map(x=>`<div class="row">${person(x.user_id)}<span class="end">${num(sum(x.user_id))} ${UNITS[c.unit]}${x.left_on?' (vystúpil)':''}</span></div>`).join('')}
+  <p class="mute">Odmena po splnení: najväčší prínos +100 b., druhý +60 b., ostatní prispievatelia +40 b.</p>
+  ${[...c.participants].sort((a,b)=>sum(b.user_id)-sum(a.user_id)).map((x,i)=>{const v=sum(x.user_id);return `<div class="rank"><b>${i+1}.</b>${person(x.user_id)}<span class="end">${num(v)} ${UNITS[c.unit]}, ${total?Math.round(v/total*100):0} %${x.left_on?' (vystúpil)':''}</span>${v?`<i style="max-width:${v/total*100}%"></i>`:''}</div>`}).join('')}
   ${open&&!p?`<button onclick="act('join_challenge',${c.id})">Pripojiť sa</button>`:''}${open&&p&&!p.left_on?`<button class="sm" onclick="act('leave_challenge',${c.id})">Vystúpiť</button>`:''}
   <button class="sm" onclick="share('challenge',${c.id})">Do chatu</button>
   ${c.creator===me.id||me.role==='admin'?`<button class="sm" onclick="removeChallenge(${c.id})">Zmazať výzvu</button>`:''}</section>`}).join('')||empty('Zatiaľ žiadna výzva. Vytvor prvú nižšie a pozvi rodinu.')}
@@ -29,12 +30,14 @@ async function familyHtml(){
 }
 async function weeklyHtml(){
  const now=ok(await sb.rpc('leaderboard',{period:'week'}));
+ const task=ok(await sb.rpc('weekly_status'))||[],t=task[0];
+ const taskHtml=t?`<div class="card"><h2>${esc(t.title)}</h2><p class="mute">Rovnaká úloha pre celú rodinu. Kto ju splní prvý, získa 100 b., druhý 70 b., tretí 50 b., ďalší 30 b.</p>${task.map(r=>`<div class="row">${person(r.user_id)}<span class="end">${r.place?`${r.place}. v cieli, +${[100,70,50][r.place-1]||30} b.`:`${num(r.amount)} / ${num(r.goal)} ${UNITS[r.unit]}`}</span></div>${bar(Number(r.amount),r.goal)}`).join('')}</div>`:'';
  const past=ok(await sb.from('weekly_results').select().order('week',{ascending:false}).order('place').limit(500));
  const weeks=[...new Set(past.map(r=>r.week))];
  const place=r=>1+now.filter(x=>x.points>r.points).length;
  const line=(r,n,extra)=>`<div class="rank ${n<=3&&r.points>0?'top'+n:''}"><b>${n}.</b>${person(r.user_id)}<span class="end">${r.points} b., ${r.activities} akt. ${extra}</span></div>`;
  const change=r=>{const old=past.find(x=>x.week===weeks[0]&&x.user_id===r.user_id);if(!old)return '';const d=old.place-place(r);return d>0?'+'+d:d<0?'−'+-d:'='};
- return `<h1>Weekly Challenge</h1><p class="mute">Kolo končí v nedeľu o 23:59. Aktivitu treba zapísať dovtedy.</p>${now.map(r=>line(r,place(r),change(r))).join('')}
+ return `<h1>Weekly Challenge</h1><p class="mute">Kolo končí v nedeľu o 23:59. Aktivitu treba zapísať dovtedy.</p>${taskHtml}<h2>Body tento týždeň</h2>${now.map(r=>line(r,place(r),change(r))).join('')}
  <h2>História</h2>${weeks.map((w,i)=>{const res=past.filter(r=>r.week===w),win=res.filter(r=>r.place===1&&r.points>0);
   return `<details id="w${w}" ${i?'':'open'}><summary>Týždeň od ${dayText(w)}: ${win.map(r=>esc(who(r.user_id).name)).join(', ')||'bez víťaza'}${win.length?' <img class="mini" src="img/trophy.webp" alt="">':''}</summary>${res.map(r=>line(r,r.place,'')).join('')}<button class="sm" onclick="share('week','${w}')">Do chatu</button></details>`}).join('')||'<p class="mute">Prvé výsledky budú po skončení týždňa.</p>'}`;
 }
