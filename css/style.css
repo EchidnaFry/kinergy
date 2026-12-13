@@ -171,3 +171,9 @@ figure:not(.locked) .medal.tier3{filter:drop-shadow(0 0 9px #f5c542aa)}
 a.card.hero.family{background:linear-gradient(90deg,#06100c 40%,#06100c00 75%),url(../img/banner-family.webp) right center/auto 100% no-repeat,#06100c}
 a.card.hero.runner{background:linear-gradient(90deg,#06100c 40%,#06100c00 75%),url(../img/banner-weekly.webp) right center/auto 100% no-repeat,#06100c}
 a.card.hero.family h2,a.card.hero.family p,a.card.hero.runner h2,a.card.hero.runner p{max-width:60%}
+
+/* 021: časovač aktivity */
+.card.timer{text-align:center;padding:22px 12px}.clock{font-size:3.2rem;font-weight:800;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:var(--go);text-shadow:0 0 18px #2df29a66}
+button.timer-go,button.timer-stop{width:100%;min-height:64px;font-size:1.2rem;margin:14px 0}button.timer-stop{background:#f2552d;color:#fff}
+.tbar{position:fixed;left:10px;right:10px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:6;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-radius:14px;background:#0b1a13;border:1px solid var(--go);box-shadow:0 0 16px #2df29a55;color:#fff;text-decoration:none}
+.tbar b{font-variant-numeric:tabular-nums;color:var(--go)}

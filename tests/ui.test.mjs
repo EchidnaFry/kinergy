@@ -74,7 +74,7 @@ async function boot(kind,opts={}){
    async go(hash){w.location.hash=hash;await ev('render()');await sleep(15)}};
 }
 
-const ROUTES=[['home',''],['overview','Rodina tento týždeň'],['feed',''],['board','Leaderboard'],['ch','Challenges'],['ch/family','Family Challenge'],['ch/weekly','Weekly Challenge'],['create','Nový príspevok'],['create/activity','Nová aktivita'],
+const ROUTES=[['home',''],['overview','Rodina tento týždeň'],['feed',''],['board','Leaderboard'],['ch','Challenges'],['ch/family','Family Challenge'],['ch/weekly','Weekly Challenge'],['create','Nový príspevok'],['create/activity','Nová aktivita'],['create/timer','Časovač'],
  ['chat','Rodinný chat'],['chat/f','Rodinný chat'],['notif','Upozornenia'],['settings','Nastavenia'],['me','Nastavenia'],['u/'+OT,'Ben'],['stats','Štatistiky'],['stats/'+OT,'Štatistiky'],['cal','Kalendár'],['cal/'+OT+'/'+iso().slice(0,7)+'/'+iso(),'Kalendár'],['post/1','']];
 
 for(const kind of ['empty','full','evil']){
@@ -119,6 +119,16 @@ for(const kind of ['empty','full','evil']){
     await s.go('create/activity');const f2=s.app().querySelector('form.act');f2.querySelector('input[value=Running]').checked=true;f2.querySelector('[name=minutes]').value='30';f2.querySelector('[name=km]').value='5';
     s.log.length=0;await s.ev("saveActivity({preventDefault(){},target:document.querySelector('form.act')},0)");
     const r=s.log.find(l=>l.table==='activities'&&l.op==='insert');t('Beh 5 km: km=5 sa odošle',!!r&&r.args.type==='Running'&&r.args.km===5&&r.args.minutes===30,JSON.stringify(r?.args));
+    // časovač: beží z uloženého štartu, po Stop predvyplní formulár, zlý obsah v úložisku sa ignoruje
+    await s.go('create/timer');s.w.document.querySelector('input[name=ttype][value=Walking]').checked=true;await s.ev("timerStart()");
+    const ts=JSON.parse(s.w.localStorage.getItem('kinergy_timer')||'null');t('Časovač: štart uloží typ a čas štartu',!!ts&&ts.type==='Walking'&&Math.abs(ts.start-Date.now())<5000,JSON.stringify(ts));
+    s.w.localStorage.setItem('kinergy_timer',JSON.stringify({type:'Walking',start:Date.now()-45*60e3}));await s.go('create/timer');
+    t('Časovač: po „zamknutí/zavretí“ ukazuje uplynutý čas (45 min)',/00:4[45]:\d\d/.test(s.w.document.getElementById('tclock')?.textContent||''),s.w.document.getElementById('tclock')?.textContent);
+    await s.ev("timerStop()");await s.go('create/activity');const tf=s.app().querySelector('form.act');
+    t('Časovač: po Stop je formulár predvyplnený (Chôdza, 45 min, 4500 krokov)',tf.querySelector('input[value=Walking]').checked&&tf.querySelector('[name=minutes]').value==='45'&&tf.querySelector('[name=steps]').value==='4500',tf.querySelector('[name=minutes]').value);
+    s.w.localStorage.setItem('kinergy_timer',JSON.stringify({type:'<img src=x onerror=alert(1)>',start:Date.now()}));await s.go('create/timer');
+    t('Časovač: podvrhnutý typ v úložisku sa ignoruje',!s.app().querySelector('#tclock')&&!/onerror/.test(s.app().innerHTML.replace(/&lt;/g,'')));
+    s.w.localStorage.removeItem('kinergy_timer');s.w.localStorage.removeItem('kinergy_draft');
     // chyba servera pri aktivite sa zobrazí zrozumiteľne
     const e1=await boot('full',{writeError:q=>q.table==='activities'?{code:'23514',message:'x'}:null});await e1.go('create/activity');e1.app().querySelector('[name=minutes]').value='30';
     await e1.ev("saveActivity({preventDefault(){},target:document.querySelector('form.act')},0)");t('Chyba 23514 pri aktivite: zrozumiteľná hláška (toast chyby)',/Skontroluj hodnoty/.test(e1.w.document.getElementById('msg').textContent)&&e1.w.document.getElementById('msg').className==='err');

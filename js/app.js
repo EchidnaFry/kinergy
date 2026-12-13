@@ -56,7 +56,7 @@ async function start(){
 }
 const navHtml=view=>{const on={feed:'home',overview:'home',post:'home',stats:'me',cal:'me',body:'me',wall:'me',habits:'me',family:'home',report:'board',u:'me'}[view]||view;
  const top=`<div class="top"><a href="#family" aria-label="Členovia rodiny">${ico('people')}</a><a href="#chat" aria-label="Správy">${ico('chat')}<em id="unread"></em></a><a href="#notif" aria-label="Upozornenia">${ico('bell')}<em id="bell"></em></a></div>`;
- return `${['home','feed'].includes(view)?top:''}<nav aria-label="Hlavná navigácia">${NAV.map(([k,l,d])=>`<button class="${k==='create'?'fab ':''}${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="location.hash='${k}'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${l}</span></button>`).join('')}</nav>`};
+ return `${['home','feed'].includes(view)?top:''}${timerBar()}<nav aria-label="Hlavná navigácia">${NAV.map(([k,l,d])=>`<button class="${k==='create'?'fab ':''}${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="location.hash='${k}'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${l}</span></button>`).join('')}</nav>`};
 let rseq=0;
 async function render(){
  if(!me)return;
@@ -87,7 +87,7 @@ async function draw(n){
  else if(view==='notif')h=await notificationsHtml();
  else if(view==='ch')h=await challengesHtml(arg);
  else if(view==='board')h=await boardHtml();
- else if(view==='create')h=await createHtml(arg);
+ else if(view==='create')h=arg==='timer'?timerHtml():await createHtml(arg);
  else{
   const uid=view==='u'?arg:view==='me'?me.id:null;
   if(view==='u'&&!members.some(x=>x.id===uid)){app.innerHTML=logo+empty('Tento profil sa nenašiel.','Späť domov','#home')+navHtml('me');return}

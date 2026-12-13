@@ -21,19 +21,19 @@ async function boardHtml(){
  <details><summary>Ako sa počítajú body</summary><p class="mute">Gym 1 b./min (max 90). Beh 10 b./km (max 150). Chôdza 4 b./km alebo 3 b./1000 krokov (max 80). Bicykel 3 b./km (max 150). Turistika 0,4 b./min + 4 b./km (max 150). Ostatné 0,7 b./min (max 60). Za jeden deň najviac 200 bodov. Bonus: týždenná úloha 100/70/50/30 b. podľa poradia v cieli, splnená rodinná výzva 100/60/40 b. podľa príspevku. Mínus 20 b., ak pri nesplnenej rodinnej výzve nedáš svoj diel, alebo ak nedokončíš rozbehnutú 30-dňovú (najneskôr do 40 dní). Mínus 10 b. za nesplnenú týždennú úlohu (strhne sa o 2 týždne). Pri rovnakom počte bodov rozhoduje počet dní s aktivitou, potom počet minút. Týždeň začína v pondelok.</p></details>`;
 }
 
-const createTabs=on=>`<div class="tabs">${[['create','Príspevok'],['create/activity','Aktivita']].map(([k,l])=>`<button class="sm ${on===k?'on':''}" onclick="location.hash='${k}'">${l}</button>`).join('')}</div>`;
+const createTabs=on=>`<div class="tabs">${[['create','Príspevok'],['create/activity','Aktivita'],['create/timer','Časovač']].map(([k,l])=>`<button class="sm ${on===k?'on':''}" onclick="location.hash='${k}'">${l}</button>`).join('')}</div>`;
 async function createHtml(arg){
  if(!arg)return `<h1>Nový príspevok</h1>${createTabs('create')}<label class="drop">${ico('camera')}<span>Vybrať fotku</span><input id="sphoto" type="file" accept="image/*" onchange="this.previousElementSibling.textContent=this.files[0]?this.files[0].name:'Vybrať fotku'"></label><textarea id="status" maxlength="2000" rows="4" placeholder="Čo máš nové?" aria-label="Popis"></textarea><button onclick="postStatus(this)">Zverejniť</button>`;
  const id=arg==='activity'?0:arg;
  const a=id?ok(await sb.from('activities').select().eq('id',id).single()):null;
  const iso=d=>d.toLocaleDateString('sv'),now=new Date(),min=new Date(now-7*864e5);
  const field=(k,l,v,step=1)=>`<label class="mute">${l}<input name="${k}" type="number" min="0" step="${step}" value="${v??''}"></label>`;
- const type=a?.type||'Gym',hm=now.toTimeString().slice(0,5);
- return `<h1>${a?'Upraviť aktivitu':'Nová aktivita'}</h1>${a?'':createTabs('create/activity')}<form class="act" data-type="${type}" data-old="${esc(a?.photo)}" onsubmit="saveActivity(event,${a?a.id:0})">
+ const dr=a?null:draftState(),type=a?.type||dr?.type||'Gym',hm=now.toTimeString().slice(0,5);
+ return `<h1>${a?'Upraviť aktivitu':'Nová aktivita'}</h1>${a?'':createTabs('create/activity')}${dr?`<div class="card"><b>Z časovača</b><p class="mute">Čas je predvyplnený, môžeš ho upraviť.${dr.estimated?' Kroky sú len odhad (100 za minútu), prepíš ich, ak vieš presne.':''} Pri behu a bicykli doplň kilometre.</p><button type="button" class="sm" onclick="timerDiscard()">Zahodiť</button></div>`:''}<form class="act" data-type="${type}" data-old="${esc(a?.photo)}" onsubmit="saveActivity(event,${a?a.id:0})">
  <div class="chips">${Object.entries(TYPES).map(([k,l])=>`<label><input type="radio" name="type" value="${k}" ${type===k?'checked':''} onchange="this.form.dataset.type=this.value"><span>${l}</span></label>`).join('')}</div>
- <div class="two"><label class="mute">Dátum<input name="day" type="date" value="${a?a.day:iso(now)}" ${a?'':`min="${iso(min)}"`} max="${iso(now)}" required></label>
- <label class="mute">Začiatok<input name="start_time" type="time" value="${a?(a.start_time||'').slice(0,5):hm}" ${a&&!a.start_time?'':'required'}></label></div>
- ${field('minutes','Trvanie (min)',a?.minutes)}<label class="mute">Intenzita<select name="intensity">${[['light','Ľahká'],['medium','Stredná'],['hard','Intenzívna']].map(([k,l])=>`<option value="${k}" ${(a?.intensity||'medium')===k?'selected':''}>${l}</option>`).join('')}</select></label><div class="f-km">${field('km','Vzdialenosť (km)',a?.km,0.01)}</div><div class="f-steps">${field('steps','Kroky',a?.steps)}</div>
+ <div class="two"><label class="mute">Dátum<input name="day" type="date" value="${a?a.day:dr?.day||iso(now)}" ${a?'':`min="${iso(min)}"`} max="${iso(now)}" required></label>
+ <label class="mute">Začiatok<input name="start_time" type="time" value="${a?(a.start_time||'').slice(0,5):dr?.start_time||hm}" ${a&&!a.start_time?'':'required'}></label></div>
+ ${field('minutes','Trvanie (min)',a?.minutes??dr?.minutes)}<label class="mute">Intenzita<select name="intensity">${[['light','Ľahká'],['medium','Stredná'],['hard','Intenzívna']].map(([k,l])=>`<option value="${k}" ${(a?.intensity||'medium')===k?'selected':''}>${l}</option>`).join('')}</select></label><div class="f-km">${field('km','Vzdialenosť (km)',a?.km,0.01)}</div><div class="f-steps">${field('steps','Kroky',a?.steps??dr?.steps)}</div>
  <textarea name="note" maxlength="2000" placeholder="Poznámka (nepovinná)">${esc(a?.note)}</textarea>
  <label class="mute">Fotka (nepovinná)<input name="file" type="file" accept="image/*"></label>
  <input type="hidden" name="client_id" value="${crypto.randomUUID()}"><button>Uložiť aktivitu</button></form>`;
@@ -56,6 +56,7 @@ async function saveActivity(e,id){
    return fail(r.error.code==='23505'?'Takáto aktivita už je zapísaná.':r.error.code==='23514'?'Skontroluj hodnoty: minúty 1 až 600, reálnu rýchlosť, pri behu a bicykli km, pri chôdzi km alebo kroky.':human(r.error));
   }
   if(path&&old)await sb.storage.from('photos').remove([old]);
+  if(!id)kdel(DKEY);
   say(id?'Aktivita upravená.':'Aktivita uložená, body sú pripočítané.');
   location.hash='feed';
  }finally{btn.disabled=false}
