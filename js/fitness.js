@@ -21,8 +21,9 @@ async function boardHtml(){
  <details><summary>Ako sa počítajú body</summary><p class="mute">Gym 1 b./min (max 90). Beh 10 b./km (max 150). Chôdza 4 b./km alebo 3 b./1000 krokov (max 80). Bicykel 3 b./km (max 150). Turistika 0,4 b./min + 4 b./km (max 150). Ostatné 0,7 b./min (max 60). Za jeden deň najviac 200 bodov. Bonus: týždenná úloha 100/70/50/30 b. podľa poradia v cieli, splnená rodinná výzva 100/60/40 b. podľa príspevku, 30-dňová výzva +5 b. za každý splnený deň a +50 b. za dokončenie. Mínus 20 b., ak pri nesplnenej rodinnej výzve nedáš svoj diel, alebo ak nedokončíš rozbehnutú 30-dňovú (najneskôr do 40 dní). Mínus 10 b. za nesplnenú týždennú úlohu (strhne sa o 2 týždne). Pri rovnakom počte bodov rozhoduje počet dní s aktivitou, potom počet minút. Týždeň začína v pondelok.</p></details>`;
 }
 
-const createTabs=on=>`<div class="tabs">${[['create','Príspevok'],['create/activity','Aktivita'],['create/timer','Časovač']].map(([k,l])=>`<button class="sm ${on===k?'on':''}" onclick="location.hash='${k}'">${l}</button>`).join('')}</div>`;
+const createTabs=on=>`<div class="tabs">${[['create','Príspevok'],['create/story','Storka'],['create/activity','Aktivita'],['create/timer','Časovač']].map(([k,l])=>`<button class="sm ${on===k?'on':''}" onclick="location.hash='${k}'">${l}</button>`).join('')}</div>`;
 async function createHtml(arg){
+ if(arg==='story')return storyCreateHtml();
  if(!arg)return `<h1>Nový príspevok</h1>${createTabs('create')}<label class="drop">${ico('camera')}<span>Vybrať fotku</span><input id="sphoto" type="file" accept="image/*" onchange="this.previousElementSibling.textContent=this.files[0]?this.files[0].name:'Vybrať fotku'"></label><textarea id="status" maxlength="2000" rows="4" placeholder="Čo máš nové?" aria-label="Popis"></textarea><button onclick="postStatus(this)">Zverejniť</button>`;
  const id=arg==='activity'?0:arg;
  const a=id?ok(await sb.from('activities').select().eq('id',id).single()):null;

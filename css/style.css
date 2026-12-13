@@ -211,3 +211,38 @@ button.avbtn{width:auto;margin:0;padding:0;background:none;border-radius:50%;lin
 .zoom{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:#000d;cursor:zoom-out}
 .zoom img{max-width:100%;max-height:100%;border-radius:20px;object-fit:contain;box-shadow:0 10px 40px #000}
 .compose{display:flex;gap:8px;align-items:center;margin-bottom:14px}.compose input{margin:0;flex:1}.compose button{flex:none;background:var(--go);color:#062015;font-weight:800}
+
+/* 025: storky */
+.av.sring{box-shadow:0 0 0 2px var(--bg),0 0 0 4.5px #2f8cff}
+.av.sring.seen{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #4a5651}
+.stories{display:flex;gap:14px;overflow-x:auto;padding:8px 8px 10px;margin:0 -8px 6px;scrollbar-width:none}.stories::-webkit-scrollbar{display:none}
+.sitem{position:relative;flex:none;width:66px;text-align:center}
+.sitem>span{display:block;margin-top:7px;font-size:.72rem;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sitem .av{width:60px;height:60px;font-size:1.4rem}
+button.sav{display:block;width:auto;margin:0 auto;padding:0;background:none;border-radius:50%;line-height:0}
+button.splus{position:absolute;top:40px;right:0;width:22px;height:22px;min-height:0;margin:0;padding:0;border-radius:50%;background:#2f8cff;color:#fff;border:2px solid var(--bg);font-size:1rem;line-height:1;font-weight:800;display:grid;place-items:center}
+body.story-open{overflow:hidden}
+.story{position:fixed;inset:0;z-index:50;background:#000;color:#fff;-webkit-user-select:none;user-select:none}
+.sframe{position:relative;height:100vh;height:100dvh;width:min(100%,calc(100vh*9/16));margin:auto;overflow:hidden;background:#000}
+.smedia{position:absolute;inset:0;display:grid;place-items:center}
+.smedia img,.smedia video{width:100%;height:100%;object-fit:contain;background:#000}
+.sbars{position:absolute;top:calc(8px + env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:4px;z-index:3}
+.sbars i{flex:1;height:3px;border-radius:2px;background:#ffffff55;overflow:hidden}.sbars b{display:block;height:100%;background:#fff}
+.shead{position:absolute;top:calc(18px + env(safe-area-inset-top));left:10px;right:10px;z-index:4;display:flex;align-items:center;gap:8px;text-shadow:0 1px 4px #000}
+.shead .av{width:34px;height:34px}
+.sact{display:flex;gap:4px}.sact button{width:auto;min-height:40px;margin:0;padding:6px 12px;background:#0007;color:#fff;font-weight:600;border-radius:20px}
+.szone{position:absolute;inset:calc(76px + env(safe-area-inset-top)) 0 0 0;z-index:2;touch-action:none}
+.scap{position:absolute;left:0;right:0;z-index:3;display:flex;justify-content:center;padding:0 18px;pointer-events:none}
+.scap[hidden],#sbgrow[hidden],.sviews[hidden]{display:none}
+.scap span{max-width:100%;padding:8px 14px;border-radius:14px;background:#000a;font-weight:700;font-size:1.15rem;line-height:1.35;text-align:center;overflow-wrap:anywhere;white-space:pre-wrap}
+.scap.p-top{top:calc(84px + env(safe-area-inset-top))}.scap.p-mid{top:50%;transform:translateY(-50%)}.scap.p-bottom{bottom:calc(40px + env(safe-area-inset-bottom))}
+.sviews{position:absolute;left:0;right:0;bottom:0;z-index:5;max-height:55%;overflow:auto;padding:14px 16px calc(14px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:#0b100ef7}
+.sviews p{margin:8px 0}
+.sbg-g1{background:linear-gradient(160deg,#0f5132,#052e1c)}.sbg-g2{background:linear-gradient(160deg,#1e40af,#0b1b4d)}.sbg-g3{background:linear-gradient(160deg,#9d174d,#3b0a24)}
+.sbg-g4{background:linear-gradient(160deg,#b45309,#451a03)}.sbg-g5{background:linear-gradient(160deg,#6d28d9,#1e0b4a)}.sbg-g6{background:linear-gradient(160deg,#0e7490,#06303b)}.sbg-media{background:#000}
+.spreview{position:relative;aspect-ratio:9/16;width:min(100%,calc(50vh*9/16));margin:0 auto 12px;border-radius:18px;overflow:hidden;border:1px solid var(--line)}
+.spreview #spm{position:absolute;inset:0}.spreview #spm img,.spreview #spm video{display:block;width:100%;height:100%;object-fit:contain}
+.spreview .scap span{font-size:.95rem}.spreview .scap.p-top{top:14px}.spreview .scap.p-bottom{bottom:16px}
+.chips.three{grid-template-columns:repeat(3,1fr)}.drop.slim{padding:18px 12px;margin-bottom:4px}
+.swatches{display:flex;gap:12px;flex-wrap:wrap}.swatches input{position:absolute;opacity:0;width:1px;margin:0}
+.swatches span{display:block;width:40px;height:40px;border-radius:50%;border:2px solid transparent;cursor:pointer}.swatches input:checked+span{border-color:#fff;box-shadow:0 0 0 2px var(--go)}.swatches input:focus-visible+span{outline:2px solid var(--go);outline-offset:2px}

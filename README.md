@@ -9,7 +9,7 @@ Jedna inštalácia = jedna rodina. Žiadny build krok nie je nutný na vývoj; `
 2. Otvor `supabase/schema.sql` a **prepíš `ZMEN-MA-na-tajny-kod`** na vlastný tajný text (aspoň 12 znakov). Je to kód, ktorým sa zaregistruje prvý správca.
    (Ak ho zabudneš zmeniť, `008_fixes.sql` ho zmaže a nebudeš sa vedieť zaregistrovať. To je zámer, bezpečnejšie než verejný kód.)
 3. V **SQL Editore** spusti postupne, každý súbor **presne raz**, v tomto poradí:
-   `schema.sql`, potom všetky súbory `002_…` až `022_…` podľa čísla (aktuálne končia súborom `022_journey_daily.sql`).
+   `schema.sql`, potom všetky súbory `002_…` až `024_…` podľa čísla (aktuálne končia súborom `024_stories.sql`).
 4. Authentication > Providers > Email: nechaj zapnuté **Confirm email**.
 5. Authentication > URL Configuration: **Site URL** = adresa appky (lokálne `http://localhost:8000`, po nasadení tvoja doména). Pridaj ju aj do **Redirect URLs**.
 6. Authentication > SMTP: nastav vlastný SMTP. Vstavané posielanie e-mailov v Supabase je len na skúšanie a cudzím adresám nepošle, takže pozvaní členovia by nedostali potvrdzovací e-mail.
@@ -68,6 +68,16 @@ Vyžaduje sa **HTTPS** (inak nefunguje service worker, inštalácia ani push). H
 Po nasadení: v Supabase nastav **Site URL** a **Redirect URLs** na ostrú doménu.
 
 Hlavičky (`_headers`/`vercel.json`) obsahujú Content-Security-Policy povoľujúcu iba vlastnú doménu, `cdn.jsdelivr.net`, Google Fonts a `*.supabase.co`. Appka používa inline `onclick`, preto CSP povoľuje `'unsafe-inline'` pre skripty a obmedzuje najmä to, kam sa dajú posielať dáta. Ak používaš vlastnú doménu Supabase, pridaj ju do `connect-src`/`img-src`. Ak by po nasadení niečo zmizlo, pozri konzolu prehliadača (CSP chyby) a skús hlavičku dočasne premenovať na `Content-Security-Policy-Report-Only`.
+
+## Storky (24 hodín)
+
+Na úvodnej strane je nad feedom pás storiek. Ťuk na profilovku otvorí storku, vpravo ďalšia, vľavo späť, podržanie pozastaví, potiahnutie nadol zavrie. Člen, ktorý má storku, má okolo profilovky modrý rámik (po pozretí sivý). Pridáva sa cez **Pridať > Storka**: fotka, video (najviac 7 s, do 30 MB; MP4, WebM alebo MOV) alebo samotný text na farebnom pozadí, text sa dá dať hore, do stredu alebo dole. Autor vidí, kto storku videl.
+
+- Migrácia `024_stories.sql` (spusti raz po 023) vytvorí tabuľky, súkromný bucket `stories` a pravidlá. Pred jej spustením appka funguje ďalej, storky sa len nezobrazujú.
+- Storka všetkým zmizne presne po 24 hodinách (databáza ju už nevydá). Súbory a riadky zmaže automaticky appka, keď ju ktorýkoľvek člen po vypršaní otvorí (najviac raz za 10 minút). Netreba cron ani server.
+- Dĺžku videa (7 s) kontroluje iba appka v prehliadači. Databáza vie obmedziť len veľkosť (30 MB) a typ súboru.
+- iPhone nahráva video ako MOV (HEVC). Prehrá sa na iPhone a v Safari, v niektorých prehliadačoch na Androide alebo počítači nemusí. Ak to členom vadí, nech nahrajú MP4.
+- V Supabase na free pláne je celkový limit veľkosti súboru 50 MB. Limit bucketu `stories` je 30 MB.
 
 ## 5. Voliteľné: push upozornenia
 Pozri `PUSH.md` (tajomstvá: `supabase/functions/.env.example`). Bez toho appka funguje, upozornenia sa len zobrazujú vnútri appky.

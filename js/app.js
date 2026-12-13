@@ -18,7 +18,7 @@ const ok=r=>{if(r.error){fail(human(r.error));throw r.error}return r.data};
 const empty=(t,cta,href)=>`<div class="state"><p>${t}</p>${cta?`<a class="btn" href="${href}">${cta}</a>`:''}</div>`;
 const logo='<div class="logo"><img src="icons/icon-192.png" alt="">KINERGY</div>';
 const who=id=>members.find(m=>m.id===id)||{name:'?'};
-const av=(m,big='')=>urls[m.avatar]?`<img class="av ${big}" src="${urls[m.avatar]}" alt="">`:`<span class="av ${big}">${esc(m.name[0])}</span>`;
+const av=(m,big='')=>urls[m.avatar]?`<img class="av ${big}${storyRing(m.id)}" src="${urls[m.avatar]}" alt="">`:`<span class="av ${big}${storyRing(m.id)}">${esc(m.name[0])}</span>`;
 const person=id=>`<a class="row" href="#u/${id}" style="color:#fff;text-decoration:none">${av(who(id))}<b>${esc(who(id).name)}</b></a>`;
 const ICONS={wall:'M4 4h16v6H4zM4 14h16v6H4z',photos:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',stats:'M5 20v-8M12 20V4M19 20v-11',cal:'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',body:'M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4',habits:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M8 12l3 3 5-6',people:'M9 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M7 20v-2a5 5 0 0 1 10 0v2M3 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0M2 19v-1a3 3 0 0 1 3-3M22 19v-1a3 3 0 0 0-3-3',chat:'M4 4h16v12H9l-5 4z',bell:'M6 9a6 6 0 0112 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4',gear:'M4 7h16M4 17h16M9 4v6M15 14v6',heart:'M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z',camera:'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 100-8 4 4 0 000 8z',check:'M5 12.5l4.5 4.5L19 7',timer:'M12 6a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 10v4l2.5 1.5M9.5 2.5h5',route:'M5 20a2 2 0 1 0 0-4a2 2 0 1 0 0 4M19 8a2 2 0 1 0 0-4a2 2 0 1 0 0 4M7 18h7a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h7',checks:'M2 12.5l4.5 4.5L15 7.5M10 16.5l1 1L21 7'};
 const ico=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`;
@@ -70,7 +70,7 @@ async function render(){
 }
 async function draw(n){
  const [view,arg]=(location.hash.slice(1)||'home').split('/');
- members=ok(await sb.from('members').select());me=who(me.id);
+ [members]=await Promise.all([sb.from('members').select().then(ok),loadStories()]);me=who(me.id);
  await sign(members.map(m=>m.avatar));
  let h='';
  if(n!==rseq)return;
@@ -98,7 +98,7 @@ async function draw(n){
   const wu=view==='wall'?(members.some(x=>x.id===arg)?arg:me.id):null;
   if(wu)q=q.eq('author',wu);
   const posts=ok(await q);await sign(posts.map(p=>p.photo));
-  h=(wu?await profileTop(wu,'wall'):logo)+(view==='home'||view==='feed'?homeTabs('home')+statusBox():'')+(view==='post'?'<button class="sm back" onclick="history.length>1?history.back():location.hash=\'home\'">‹ Späť</button>':'');
+  h=(wu?await profileTop(wu,'wall'):logo)+(view==='home'||view==='feed'?homeTabs('home')+storyTray()+statusBox():'')+(view==='post'?'<button class="sm back" onclick="history.length>1?history.back():location.hash=\'home\'">‹ Späť</button>':'');
   h+=posts.map(p=>{const liked=p.likes.some(l=>l.user_id===me.id),mine=p.author===me.id;return `<article class="post"><div class="row">${person(p.author)}<details class="menu end"><summary aria-label="Možnosti príspevku">⋯</summary><div>
    <button onclick="share('post',${p.id})">Poslať do chatu</button><button onclick="shareOut(${p.id})">Zdieľať</button>
    ${mine&&p.activity_id&&p.activities?.source==='manual'?`<button onclick="location.hash='create/${p.activity_id}'">Upraviť</button>`:''}${mine||me.role==='admin'?`<button class="del" onclick="${p.activity_id?`removeActivity(${p.activity_id})`:`removePost(${p.id})`}">Zmazať</button>`:''}</div></details></div>
@@ -129,13 +129,13 @@ async function photosHtml(uid){
  return `<div class="photos">${ps.map(p=>p.photo&&urls[p.photo]?`<a href="#post/${p.id}"><img loading="lazy" decoding="async" src="${urls[p.photo]}" alt="${esc(p.caption)}"></a>`
   :`<a class="txt" href="#post/${p.id}">${esc((p.caption||(p.activities?TYPES[p.activities.type]+', '+p.activities.minutes+' min':p.category==='Other'?'Príspevok':p.category)).slice(0,70))}</a>`).join('')}</div>`;
 }
-async function upload(file,size){
+async function upload(file,size,bucket='photos'){
  if(!file.type.startsWith('image/')||file.size>25e6){fail('Vyber fotku do 25 MB.');throw new Error('file')}
  const img=await createImageBitmap(file).catch(e=>{fail('Fotku sa nepodarilo načítať.');throw e});
  const s=Math.min(1,size/Math.max(img.width,img.height)),c=document.createElement('canvas');
  c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82)),path=`${me.id}/${crypto.randomUUID()}.jpg`;
- ok(await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg'}));return path;
+ ok(await sb.storage.from(bucket).upload(path,blob,{contentType:'image/jpeg'}));return path;
 }
 async function postStatus(btn){
  const f=$('sphoto').files[0],caption=$('status').value.trim();
@@ -152,6 +152,7 @@ async function quickStatus(el){
 }
 // Profilová fotka na celú obrazovku. Ťuknutím alebo Esc sa zavrie.
 function zoomAvatar(id){
+ if(userStories(id).length)return openStory(id);
  const m=who(id),src=urls[m.avatar];if(!src)return;
  document.querySelector('.zoom')?.remove();
  const z=document.createElement('div');z.className='zoom';z.setAttribute('role','dialog');z.setAttribute('aria-label','Profilová fotka: '+m.name);

@@ -31,6 +31,8 @@ function data(kind){
     messages:pop?[{id:1,author:OT,body:evil?XSS:'Ahoj rodina',photo:null,reply_to:null,share_type:null,share_id:null,created_at:new Date().toISOString(),deleted_at:null,reactions:[{user_id:ME,emoji:'💪'}]},
       {id:2,author:ME,body:'',photo:null,reply_to:null,share_type:'post',share_id:'1',created_at:new Date().toISOString(),deleted_at:null,reactions:[]},
       ...(evil?[{id:3,author:OT,body:'',photo:null,reply_to:null,share_type:'week',share_id:EVIL,created_at:new Date().toISOString(),deleted_at:null,reactions:[]}]:[])]:[],
+    stories:pop?[{id:1,author:OT,kind:'text',media:null,caption:evil?XSS:'Ideme do hôr',pos:'mid',bg:evil?'g1" onmouseover="alert(1)':'g2',created_at:new Date().toISOString()},
+     {id:2,author:OT,kind:'image',media:OT+'/33333333-3333-4333-8333-333333333333.jpg',caption:'',pos:'bottom',bg:'g1',created_at:new Date().toISOString()}]:[],story_views:[],
     reactions:[],participants:[],
     journey:pop?[{id:1,title:evil?XSS:'Cesta do Ríma',started:iso(-3)}]:[],
     journey_stops:pop?[{id:1,km:0,name:'Bratislava',reward:''},{id:2,km:65,name:evil?XSS:'Viedeň',reward:evil?XSS:'Zmrzlina'},{id:3,km:360,name:'Salzburg',reward:'Film'}]:[]}};
@@ -76,7 +78,7 @@ async function boot(kind,opts={}){
    async go(hash){w.location.hash=hash;await ev('render()');await sleep(15)}};
 }
 
-const ROUTES=[['home',''],['overview','Rodina tento týždeň'],['feed',''],['board','Leaderboard'],['ch','Challenges'],['ch/family','Family Challenge'],['ch/weekly','Weekly Challenge'],['ch/journey',''],['ch/daily',''],['create','Nový príspevok'],['create/activity','Nová aktivita'],['create/timer','Časovač'],
+const ROUTES=[['home',''],['overview','Rodina tento týždeň'],['feed',''],['board','Leaderboard'],['ch','Challenges'],['ch/family','Family Challenge'],['ch/weekly','Weekly Challenge'],['ch/journey',''],['ch/daily',''],['create','Nový príspevok'],['create/activity','Nová aktivita'],['create/story','Nová storka'],['create/timer','Časovač'],
  ['chat','Rodinný chat'],['chat/f','Rodinný chat'],['notif','Upozornenia'],['settings','Nastavenia'],['me','Nastavenia'],['u/'+OT,'Ben'],['stats','Štatistiky'],['stats/'+OT,'Štatistiky'],['cal','Kalendár'],['cal/'+OT+'/'+iso().slice(0,7)+'/'+iso(),'Kalendár'],['post/1','']];
 
 for(const kind of ['empty','full','evil']){
@@ -104,6 +106,69 @@ for(const kind of ['empty','full','evil']){
     await s.go('chat/f');t('[empty] chat: prázdny stav',/Zatiaľ žiadne správy/.test(s.app().innerHTML));
     await s.go('u/neexistuje');t('[empty] neplatný profil: zrozumiteľný stav, nie pád',/nenašiel/.test(s.app().innerHTML));
     await s.go('cal/zle/zlý-mesiac/zlý-deň');t('[empty] pokazená adresa kalendára nespadne',!/Nepodarilo sa načítať/.test(s.app().innerHTML));
+  }
+  if(kind==='evil'){
+    await s.go('feed');await s.ev("openStory('"+OT+"')");await s.sleep(40);
+    const sv=s.w.document.querySelector('.story');
+    t('[evil] storka: prehliadač sa otvorí a obsah je bezpečný (XSS)',!!sv&&![...sv.querySelectorAll('*')].some(e=>[...e.attributes].some(a=>/^on/.test(a.name)&&/alert\(/.test(a.value))||e.hasAttribute('onerror')),sv?.innerHTML.slice(0,300));
+    t('[evil] storka: text sa vypíše ako text, nie ako HTML',!sv?.querySelector('.scap img')&&/onerror/.test(sv?.querySelector('.scap')?.textContent||''));
+    await s.ev("storyClose()");
+  }
+  if(kind==='full'){
+    // --- storky
+    t('Storky: po štarte appka upratala vypršané storky (expired_stories + purge_stories)',s.log.some(l=>l.rpc==='expired_stories')&&s.log.some(l=>l.rpc==='purge_stories'));
+    await s.go('feed');const tray=s.app().querySelectorAll('.stories .sitem');
+    t('Storky: nad feedom je pás (Ty + člen so storkou)',tray.length===2&&!!s.app().querySelector('.stories .splus'),String(tray.length));
+    const ben=s.app().querySelector('.stories .sav[aria-label^="Storka"] .av');
+    t('Storky: člen s novou storkou má modrý rámik',!!ben&&ben.classList.contains('sring')&&!ben.classList.contains('seen'));
+    t('Storky: modrý rámik je aj pri jeho príspevku vo feede',!!s.app().querySelector('article.post .av.sring'));
+    t('Storky: kto storku nemá, rámik nemá (ja)',!s.app().querySelector('.stories .sitem:first-child .av.sring'));
+    await s.ev("openStory('"+OT+"')");await s.sleep(40);
+    let ov=s.w.document.querySelector('.story');
+    t('Storky: ťuknutie otvorí prehliadač na celú obrazovku',!!ov&&ov.getAttribute('role')==='dialog'&&s.w.document.body.classList.contains('story-open'));
+    t('Storky: dva pásiky priebehu, text storky sa zobrazí',ov.querySelectorAll('.sbars i').length===2&&/Ideme do hôr/.test(ov.querySelector('.scap')?.textContent||''));
+    t('Storky: prvá nevidená storka sa označí ako videná (insert do story_views)',s.log.some(l=>l.table==='story_views'&&l.op==='insert'&&l.args.story_id===1),JSON.stringify(s.log.filter(l=>l.table==='story_views')));
+    await s.ev("storyNext()");await s.sleep(40);ov=s.w.document.querySelector('.story');
+    t('Storky: ďalšia storka je fotka z podpísanej adresy',ov.querySelector('.smedia img')?.getAttribute('src')==='https://files.test/'+OT+'/33333333-3333-4333-8333-333333333333.jpg');
+    t('Storky: aj druhá sa zapíše ako videná',s.log.some(l=>l.table==='story_views'&&l.args.story_id===2));
+    await s.ev("storyPrev()");await s.sleep(40);t('Storky: späť ukáže predchádzajúcu storku',/Ideme do hôr/.test(s.w.document.querySelector('.story .scap')?.textContent||''));
+    await s.ev("storyViewers()");t('Storky: cudziu storku nemá zmysel ukazovať „kto videl“ (len autor)',!s.w.document.querySelector('.sact [aria-label="Kto videl storku"]'));
+    await s.ev("storyClose()");await s.sleep(30);
+    t('Storky: zavretie odstráni prehliadač',!s.w.document.querySelector('.story')&&!s.w.document.body.classList.contains('story-open'));
+    t('Storky: po zavretí sa feed prekreslí (nová stránka sa načíta)',!!s.app().querySelector('nav'));
+    await s.ev("openStory('"+ME+"')");t('Storky: bez vlastnej storky sa vlastný prehliadač neotvorí',!s.w.document.querySelector('.story'));
+    // tvorba storky
+    await s.go('create/story');
+    t('Storka: formulár s výberom súboru, textom, polohou a pozadím',!!s.app().querySelector('#sfile')&&!!s.app().querySelector('#stext')&&s.app().querySelectorAll('input[name=spos]').length===3&&s.app().querySelectorAll('input[name=sbg]').length===6);
+    t('Storka: záložka Storka je medzi záložkami Pridať',[...s.app().querySelectorAll('.tabs button')].some(b=>b.textContent==='Storka'&&b.classList.contains('on')));
+    s.log.length=0;await s.ev("postStory(document.querySelector('button[onclick^=\"postStory\"]'))");
+    t('Storka: prázdna sa neodošle',!s.log.some(l=>l.table==='stories'));
+    s.w.document.getElementById('stext').value='Dnes beh!';s.w.document.querySelector('input[name=spos][value=top]').checked=true;s.w.document.querySelector('input[name=sbg][value=g4]').checked=true;
+    await s.ev("storyPaint()");
+    t('Storka: náhľad ukáže text, polohu a pozadie',s.w.document.getElementById('spv').classList.contains('sbg-g4')&&/Dnes beh!/.test(s.w.document.getElementById('spc').textContent)&&s.w.document.getElementById('spc').classList.contains('p-top')&&!s.w.document.getElementById('spc').hidden);
+    s.log.length=0;await s.ev("postStory(document.querySelector('button[onclick^=\"postStory\"]'))");
+    const si=s.log.find(l=>l.table==='stories'&&l.op==='insert');
+    t('Storka: samotný text sa uloží (druh text, bez súboru, poloha, pozadie)',!!si&&si.args.kind==='text'&&si.args.media===null&&si.args.caption==='Dnes beh!'&&si.args.pos==='top'&&si.args.bg==='g4',JSON.stringify(si));
+    t('Storka: klient nepošle čas vypršania ani autora',!!si&&!('expires_at' in si.args)&&!('author' in si.args));
+    t('Storka: po zverejnení presmeruje na feed',s.w.location.hash==='#feed');
+    // video: platný súbor sa nahrá do bucketu storiek, zlý typ a príliš veľký súbor sa odmietnu
+    await s.go('create/story');
+    await s.ev("Object.defineProperty(document.getElementById('sfile'),'files',{value:[{type:'video/mp4',size:5e6,name:'a.mp4'}],configurable:true})");
+    s.log.length=0;await s.ev("postStory(document.querySelector('button[onclick^=\"postStory\"]'))");
+    const sv2=s.log.find(l=>l.table==='stories'&&l.op==='insert');
+    t('Storka: video sa uloží (druh video, cesta v priečinku autora, prípona mp4)',!!sv2&&sv2.args.kind==='video'&&new RegExp('^'+ME+'/[0-9a-f-]{36}\\.mp4$').test(sv2.args.media),JSON.stringify(sv2));
+    await s.go('create/story');
+    await s.ev("Object.defineProperty(document.getElementById('sfile'),'files',{value:[{type:'video/mp4',size:80e6,name:'big.mp4'}],configurable:true})");
+    s.log.length=0;await s.ev("postStory(document.querySelector('button[onclick^=\"postStory\"]'))");
+    t('Storka: príliš veľké video sa neodošle',!s.log.some(l=>l.table==='stories')&&/30 MB/.test(s.w.document.getElementById('msg').textContent));
+    await s.go('create/story');
+    await s.ev("Object.defineProperty(document.getElementById('sfile'),'files',{value:[{type:'video/x-msvideo',size:1e6,name:'a.avi'}],configurable:true})");
+    s.log.length=0;await s.ev("postStory(document.querySelector('button[onclick^=\"postStory\"]'))");
+    t('Storka: nepodporovaný formát videa sa neodošle',!s.log.some(l=>l.table==='stories'));
+    await s.go('create/story');
+    await s.ev("Object.defineProperty(document.getElementById('sfile'),'files',{value:[{type:'application/pdf',size:1e3,name:'a.pdf'}],configurable:true});storyPick(document.getElementById('sfile'))");
+    t('Storka: iný súbor ako fotka či video sa odmietne',/fotku alebo video/i.test(s.w.document.getElementById('msg').textContent)&&!s.w.document.getElementById('spm').firstChild);
+    await s.go('home');
   }
   if(kind==='full'){
     // --- akcie
@@ -159,7 +224,10 @@ for(const kind of ['empty','full','evil']){
     s.w.document.getElementById('qstatus').value='Ideme do hory';s.log.length=0;await s.ev("quickStatus(document.getElementById('qstatus'))");
     t('Status: insert príspevku bez fotky',s.log.some(l=>l.table==='posts'&&l.op==='insert'&&l.args.caption==='Ideme do hory'&&l.args.photo===null),JSON.stringify(s.log));
     s.log.length=0;s.w.document.getElementById('qstatus').value='   ';await s.ev("quickStatus(document.getElementById('qstatus'))");t('Status: prázdny text sa neodošle',!s.log.some(l=>l.table==='posts'));
-    await s.ev("urls['x/av.jpg']='https://files.test/x/av.jpg';members.find(m=>m.id==='"+OT+"').avatar='x/av.jpg';zoomAvatar('"+OT+"')");
+    await s.ev("urls['x/av.jpg']='https://files.test/x/av.jpg';members.find(m=>m.id==='"+OT+"').avatar='x/av.jpg';zoomAvatar('"+OT+"')");await s.sleep(40);
+    t('Storky: ťuknutie na profilovku člena so storkou otvorí storku, nie zväčšenú fotku',!!s.w.document.querySelector('.story')&&!s.w.document.querySelector('.zoom'));
+    await s.ev("storyClose()");await s.ev("stories=[]");await s.ev("zoomAvatar('"+OT+"')");
+
     t('Profilovka: zväčšenie otvorí obrázok na celú obrazovku',s.w.document.querySelector('.zoom img')?.getAttribute('src')==='https://files.test/x/av.jpg');
     s.w.document.querySelector('.zoom').click();t('Profilovka: ťuknutím sa zavrie',!s.w.document.querySelector('.zoom'));
     // správa súťaže (správca v Nastaveniach)

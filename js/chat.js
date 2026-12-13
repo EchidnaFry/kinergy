@@ -40,7 +40,7 @@ function listen(){
  sb.channel('family-chat').on('postgres_changes',{event:'*',schema:'public',table:'messages'},changed)
   .on('postgres_changes',{event:'*',schema:'public',table:'reactions'},changed).on('postgres_changes',{event:'*',schema:'public',table:'notifications'},()=>bellCount())
   .on('postgres_changes',{event:'*',schema:'public',table:'posts'},feedChanged).on('postgres_changes',{event:'*',schema:'public',table:'likes'},feedChanged)
-  .on('postgres_changes',{event:'*',schema:'public',table:'comments'},feedChanged).on('postgres_changes',{event:'*',schema:'public',table:'activities'},feedChanged)
+  .on('postgres_changes',{event:'*',schema:'public',table:'comments'},feedChanged).on('postgres_changes',{event:'*',schema:'public',table:'activities'},feedChanged).on('postgres_changes',{event:'*',schema:'public',table:'stories'},feedChanged)
   .subscribe(s=>{if(s==='SUBSCRIBED')changed()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)changed()});
  // Keď dopíše/odíde z poľa, odložené prekreslenie sa doženie.

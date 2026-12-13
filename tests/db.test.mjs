@@ -243,5 +243,43 @@ t('rebríček s bonusmi sa načíta',(await as(A.id,"select * from leaderboard('
  await db.exec("update members set role='admin' where username='ben'");
  t('023 správcu odstrániť nejde',!(await as(A.id,"select admin_remove_member($1)",[B.id])).ok);
  await db.exec("update members set role='member' where username='ben'");
+ // 024 storky
+ const U1='aaaaaaaa-1111-4111-8111-111111111111',U2='bbbbbbbb-2222-4222-8222-222222222222',U3='cccccccc-3333-4333-8333-333333333333';
+ const cnt=async(sql,p=[])=>Number((await db.query(sql,p)).rows[0].c);
+ t('024 člen pridá textovú storku',(await as(B.id,"insert into stories(kind,caption,pos,bg) values('text','Ideme do hôr','mid','g3')")).ok);
+ t('024 storka vyprší o 24 hodín',await cnt("select count(*) c from stories where author=$1 and expires_at>now()+interval '23 hours 59 minutes' and expires_at<=now()+interval '24 hours 1 minute'",[B.id])===1);
+ t('024 čas vypršania si klient nastaviť nemôže',!(await as(B.id,"insert into stories(kind,caption,expires_at) values('text','x',now()+interval '30 days')")).ok);
+ t('024 storku nemožno pridať za iného',!(await as(B.id,"insert into stories(author,kind,caption) values($1,'text','x')",[A.id])).ok);
+ t('024 text bez textu je zamietnutý',!(await as(B.id,"insert into stories(kind,caption) values('text','  ')")).ok);
+ t('024 fotka z cudzieho priečinka je zamietnutá',!(await as(B.id,"insert into stories(kind,media) values('image',$1)",[A.id+'/'+U1+'.jpg'])).ok);
+ t('024 zlý tvar cesty je zamietnutý',!(await as(B.id,"insert into stories(kind,media) values('image',$1)",[B.id+'/../x.jpg'])).ok);
+ t('024 video s príponou .jpg je zamietnuté (druh musí sedieť)',!(await as(B.id,"insert into stories(kind,media) values('video',$1)",[B.id+'/'+U1+'.jpg'])).ok);
+ t('024 člen pridá video aj fotku vo vlastnom priečinku',(await as(B.id,"insert into stories(kind,media) values('video',$1)",[B.id+'/'+U1+'.mp4'])).ok&&(await as(B.id,"insert into stories(kind,media,caption) values('image',$1,'hej')",[B.id+'/'+U2+'.jpg'])).ok);
+ t('024 zlá poloha textu je zamietnutá',!(await as(B.id,"insert into stories(kind,caption,pos) values('text','x','left')")).ok);
+ t('024 ostatní členovia vidia aktívne storky',(await as(A.id,"select * from stories where author=$1",[B.id])).rows.length===3);
+ t('024 nepotvrdený účet storky nevidí',(await as(null,"select * from stories")).rows.length===0);
+ const sid=(await db.query("select id from stories where author=$1 and kind='text'",[B.id])).rows[0].id;
+ t('024 autor nemôže označiť vlastnú storku ako videnú',!(await as(B.id,"insert into story_views(story_id) values($1)",[sid])).ok);
+ t('024 člen označí cudziu storku ako videnú',(await as(A.id,"insert into story_views(story_id) values($1)",[sid])).ok);
+ t('024 to isté videnie sa nedá zapísať dvakrát',!(await as(A.id,"insert into story_views(story_id) values($1)",[sid])).ok);
+ t('024 videnie nemožno zapísať za iného',!(await as(A.id,"insert into story_views(story_id,user_id) values($1,$2)",[sid,C.id])).ok);
+ t('024 autor vidí, kto storku videl',(await as(B.id,"select * from story_views where story_id=$1",[sid])).rows.length===1);
+ t('024 cudzí člen nevidí videnia iných',(await as(C.id,"select * from story_views where story_id=$1",[sid])).rows.length===0);
+ t('024 člen nemôže zmazať cudziu storku',(await as(C.id,"delete from stories where id=$1",[sid])).n===0);
+ // vypršanie
+ await db.exec("insert into storage.objects(bucket_id,name,owner) values('stories','"+B.id+"/"+U1+".mp4',null),('stories','"+B.id+"/"+U2+".jpg',null)");
+ t('024 súbor aktívnej storky cudzí člen zmazať nemôže',(await as(C.id,"delete from storage.objects where bucket_id='stories' and name=$1",[B.id+'/'+U1+'.mp4'])).n===0);
+ await db.exec("update stories set expires_at=now()-interval '1 minute' where author='"+B.id+"' and kind in ('text','video')");
+ t('024 vypršaná storka zmizne ostatným členom',(await as(C.id,"select * from stories where author=$1",[B.id])).rows.length===1);
+ t('024 vypršanú storku vidí ešte autor (kvôli zmazaniu)',(await as(B.id,"select * from stories where author=$1",[B.id])).rows.length===3);
+ t('024 vypršanú storku už nemožno označiť ako videnú',!(await as(C.id,"insert into story_views(story_id) values($1)",[sid])).ok);
+ const ex=await as(C.id,"select * from expired_stories()");
+ t('024 expired_stories vráti iba súbory vypršaných storiek',ex.ok&&ex.rows.length===1&&Object.values(ex.rows[0])[0]===B.id+'/'+U1+'.mp4',JSON.stringify(ex));
+ t('024 súbor vypršanej storky môže zmazať ktorýkoľvek člen',(await as(C.id,"delete from storage.objects where bucket_id='stories' and name=$1",[B.id+'/'+U1+'.mp4'])).n===1);
+ t('024 súbor aktívnej storky ostáva chránený aj po vypršaní inej',(await as(C.id,"delete from storage.objects where bucket_id='stories' and name=$1",[B.id+'/'+U2+'.jpg'])).n===0);
+ t('024 nepotvrdený účet nezmaže súbory ani riadky',(await as(null,"select purge_stories()")).ok&&await cnt("select count(*) c from stories where expires_at<=now()")===2);
+ t('024 purge_stories zmaže iba vypršané riadky',(await as(C.id,"select purge_stories()")).ok&&await cnt("select count(*) c from stories")===1&&await cnt("select count(*) c from story_views")===0);
+ t('024 správca môže zmazať cudziu storku',(await as(A.id,"delete from stories where author=$1",[B.id])).n===1);
+ t('024 odstránený člen nezanechá storky (cascade)',await cnt("select count(*) c from stories")===0);
 }
  console.log(res.join('\n'));console.log(`\nDB scenáre: ${pass} PASS / ${fail} FAIL`);process.exit(fail?1:0)})();
