@@ -186,4 +186,11 @@ const net=document.createElement('div');net.id='net';net.setAttribute('role','st
 const netState=()=>{net.hidden=navigator.onLine};netState();
 addEventListener('online',()=>{netState();if(me)render()});addEventListener('offline',netState);
 addEventListener('unhandledrejection',e=>{e.preventDefault();if(!$('msg').textContent)fail(human(e.reason))});
+// Klik mimo zatvorí otvorené menu (⋯) a panel akcií pri správe v chate. Esc robí to isté.
+const closePops=t=>{
+ document.querySelectorAll('.msg.open').forEach(m=>{if(!t||!m.contains(t))m.classList.remove('open')});
+ document.querySelectorAll('details.menu[open]').forEach(d=>{if(!t||!d.contains(t))d.open=false});
+};
+document.addEventListener('click',e=>closePops(e.target));
+addEventListener('keydown',e=>{if(e.key==='Escape')closePops()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
