@@ -56,7 +56,8 @@ async function chatView(arg){
  if(!arg)return chatList();
  peer=members.some(m=>m.id===arg&&m.id!==me.id)?arg:null;
  app.innerHTML=`<div class="chat"><h1><a href="#chat" aria-label="Späť">‹</a> ${peer?esc(who(peer).name):'Rodinný chat'}</h1><div id="list" aria-live="polite"></div><button id="newer" class="sm" hidden>↓ Nové správy</button>
- <div id="gifp" hidden><input id="gifq" type="search" placeholder="Hľadaj GIF (napr. bravo, tanec)" aria-label="Hľadať GIF" oninput="gifTyped()" autocomplete="off"><div id="gifr"></div><p class="mute gifby">Powered by GIPHY</p></div>
+ <div id="sheetbg" hidden onclick="sheetClose()"></div>
+ <div id="gifp" class="sheet" hidden><i class="grab"></i><input id="gifq" type="search" placeholder="Hľadaj GIF (napr. bravo, tanec)" aria-label="Hľadať GIF" oninput="gifTyped()" autocomplete="off"><div id="gifr"></div><p class="mute gifby">Powered by GIPHY</p></div>
  <div id="draft"></div><form id="send">${plusHtml()}<textarea id="text" rows="1" maxlength="2000" placeholder="Správa"></textarea><button>Poslať</button></form></div>${navHtml('chat')}`;
  msgs=[];oldest=0;more=true;replyTo=null;
  const list=$('list');
@@ -75,20 +76,20 @@ const GIF_RE=/^\[gif\](https:\/\/(?:media[0-9]*|i)\.giphy\.com\/[A-Za-z0-9_\-=.\
 const gifOf=b=>GIF_RE.exec(b||'')?.[1]||null;
 const msgText=b=>gifOf(b)?'GIF':b;
 const gifOn=()=>typeof GIPHY_KEY==='string'&&GIPHY_KEY.length>10;
-// Tlačidlo "+" vedľa správy (ako na Messengeri): fotka alebo GIF
+// Tlačidlo "+" otvorí dolné rolovacie menu (ako na Messengeri): fotka alebo GIF. Platí vo všetkých chatoch.
 function plusHtml(){
- const photo=!peer,gif=gifOn();
- const ph=`<label class="pm" aria-label="Pridať fotku">${ico('camera')}<span>Fotka</span><input id="photo" type="file" accept="image/*" hidden></label>`;
- if(photo&&gif)return `<div class="plusw"><button type="button" class="plusbtn" onclick="plusToggle()" aria-label="Pridať fotku alebo GIF" aria-expanded="false">+</button><div id="plusm" hidden>${ph}<button type="button" class="pm" onclick="plusClose();gifOpen()"><b>GIF</b><span>GIF</span></button></div></div>`;
- if(gif)return `<div class="plusw"><button type="button" class="plusbtn" onclick="gifOpen()" aria-label="Poslať GIF">+</button></div>`;
- if(photo)return `<label class="clip" aria-label="Pridať fotku">${ico('camera')}<input id="photo" type="file" accept="image/*" hidden></label>`;
- return '';
+ if(!gifOn())return `<label class="clip" aria-label="Pridať fotku">${ico('camera')}<input id="photo" type="file" accept="image/*" hidden></label>`;
+ return `<div class="plusw"><button type="button" class="plusbtn" onclick="plusOpen()" aria-label="Pridať fotku alebo GIF" aria-expanded="false">+</button><div id="plusm" class="sheet" role="dialog" aria-label="Pridať" hidden><i class="grab"></i><label class="pm">${ico('camera')}<span><b>Fotka</b><small>Z galérie alebo odfotiť</small></span><input id="photo" type="file" accept="image/*" hidden></label><button type="button" class="pm" onclick="sheetClose();gifOpen()"><em class="gifi">GIF</em><span><b>GIF</b><small>Vyhľadaj na GIPHY</small></span></button></div></div>`;
 }
-function plusToggle(){const m=$('plusm');if(!m)return;m.hidden=!m.hidden;document.querySelector('.plusbtn')?.setAttribute('aria-expanded',String(!m.hidden))}
-function plusClose(){const m=$('plusm');if(m)m.hidden=true;document.querySelector('.plusbtn')?.setAttribute('aria-expanded','false')}
-document.addEventListener('click',e=>{if(!e.target.closest('.plusw'))plusClose()});
+function sheetShow(id){const bg=$('sheetbg'),el=$(id);if(!bg||!el)return;bg.hidden=false;el.hidden=false;document.querySelector('.plusbtn')?.setAttribute('aria-expanded','true')}
+function sheetClose(){['plusm','gifp','sheetbg'].forEach(i=>{const e=$(i);if(e)e.hidden=true});document.querySelector('.plusbtn')?.setAttribute('aria-expanded','false')}
+const plusOpen=()=>sheetShow('plusm'),plusClose=sheetClose;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')sheetClose()});
+let sheetY=0;
+document.addEventListener('touchstart',e=>{sheetY=e.target.closest?.('.sheet .grab')?e.touches[0].clientY:0},{passive:true});
+document.addEventListener('touchmove',e=>{if(sheetY&&e.touches[0].clientY-sheetY>50){sheetY=0;sheetClose()}},{passive:true});
 let gifTimer=0;
-function gifOpen(){const p=$('gifp');if(!p)return;p.hidden=!p.hidden;if(!p.hidden){$('gifq').value='';gifLoad('');$('gifq').focus()}}
+function gifOpen(){if(!$('gifp'))return;$('gifq').value='';sheetShow('gifp');gifLoad('')}
 function gifTyped(){clearTimeout(gifTimer);gifTimer=setTimeout(()=>gifLoad($('gifq').value.trim()),400)}
 async function gifLoad(q){
  const box=$('gifr');if(!box)return;box.innerHTML='<p class="mute">Načítavam…</p>';
@@ -105,7 +106,7 @@ async function gifSend(url){
  if(!GIF_RE.test('[gif]'+url))return;
  const row={body:'[gif]'+url,reply_to:replyTo?.id??null};if(peer)row.recipient=peer;
  ok(await sb.from('messages').insert(row));
- if($('gifp'))$('gifp').hidden=true;
+ sheetClose();
  cancelDraft();await loadChat();$('list').scrollTop=$('list').scrollHeight;readAll();
 }
 async function send(e){
